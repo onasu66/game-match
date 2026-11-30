@@ -1,5 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
+
+/// Soft candy wash behind heroes (not a flat single color).
+BoxDecoration candyBackdrop({
+  Alignment begin = Alignment.topLeft,
+  Alignment end = Alignment.bottomRight,
+}) {
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: begin,
+      end: end,
+      colors: [
+        AppColors.bubble,
+        AppColors.surfaceAlt,
+        AppColors.mint.withValues(alpha: 0.45),
+        AppColors.lemon.withValues(alpha: 0.35),
+      ],
+      stops: const [0.0, 0.35, 0.7, 1.0],
+    ),
+  );
+}
+
 /// Full-bleed hero image with a soft bottom fade into the scaffold.
 class ScreenHeroBanner extends StatelessWidget {
   const ScreenHeroBanner({
@@ -24,6 +46,7 @@ class ScreenHeroBanner extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          DecoratedBox(decoration: candyBackdrop()),
           Image.asset(
             asset,
             fit: BoxFit.cover,
@@ -38,10 +61,10 @@ class ScreenHeroBanner extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [
                   Colors.transparent,
-                  scheme.surface.withValues(alpha: 0.15),
-                  scheme.surface.withValues(alpha: 0.92),
+                  scheme.surface.withValues(alpha: 0.1),
+                  scheme.surface.withValues(alpha: 0.94),
                 ],
-                stops: const [0.35, 0.7, 1],
+                stops: const [0.3, 0.65, 1],
               ),
             ),
           ),
@@ -76,6 +99,7 @@ class AtmosphereBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
+        DecoratedBox(decoration: candyBackdrop()),
         Image.asset(
           asset,
           fit: BoxFit.cover,
@@ -88,8 +112,8 @@ class AtmosphereBackground extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                scheme.surface.withValues(alpha: 0.55),
-                scheme.surface.withValues(alpha: 0.88),
+                scheme.surface.withValues(alpha: 0.45),
+                scheme.surface.withValues(alpha: 0.82),
                 scheme.surface.withValues(alpha: 0.96),
               ],
             ),
@@ -101,44 +125,71 @@ class AtmosphereBackground extends StatelessWidget {
   }
 }
 
-/// Empty-state illustration with brand-forward copy.
+/// Empty / welcome mascot block with brand-forward copy.
 class EmptyStateArt extends StatelessWidget {
   const EmptyStateArt({
     super.key,
     required this.asset,
     required this.title,
     required this.message,
+    this.mascotAsset,
+    this.compact = false,
   });
 
   final String asset;
   final String title;
   final String message;
+  final String? mascotAsset;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: AspectRatio(
-                aspectRatio: 3 / 4,
-                child: Image.asset(
-                  asset,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+            Stack(
+              alignment: Alignment.bottomRight,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.outline, width: 3),
+                    color: AppColors.white,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.bubble, AppColors.surfaceAlt],
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: AspectRatio(
+                    aspectRatio: compact ? 4 / 3 : 1,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Image.asset(
+                        asset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (mascotAsset != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6, bottom: 6),
+                    child: MascotBadge(asset: mascotAsset!, size: 88),
+                  ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Text(
               title,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
@@ -146,6 +197,7 @@ class EmptyStateArt extends StatelessWidget {
               message,
               style: text.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.4,
               ),
               textAlign: TextAlign.center,
             ),
@@ -156,7 +208,54 @@ class EmptyStateArt extends StatelessWidget {
   }
 }
 
-/// Soft staggered fade/slide for list children.
+/// Sticker-style mascot with thick outline (rounded square, not cropped circle).
+class MascotBadge extends StatelessWidget {
+  const MascotBadge({super.key, required this.asset, this.size = 96});
+
+  final String asset;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(size * 0.22),
+        border: Border.all(color: AppColors.outline, width: 3),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            offset: Offset(0, 4),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ColoredBox(
+        color: AppColors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Image.asset(
+            asset,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => ColoredBox(
+              color: AppColors.lemon,
+              child: Icon(
+                Icons.sports_esports,
+                color: AppColors.ink,
+                size: size * 0.4,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Soft staggered bounce for list children.
 class StaggeredAppear extends StatelessWidget {
   const StaggeredAppear({
     super.key,
@@ -169,17 +268,21 @@ class StaggeredAppear extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final delayMs = (index * 45).clamp(0, 360);
+    final delayMs = (index * 40).clamp(0, 320);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 320 + delayMs),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: 380 + delayMs),
+      curve: Curves.easeOutBack,
       builder: (context, value, child) {
+        final t = value.clamp(0.0, 1.0);
         return Opacity(
-          opacity: value,
+          opacity: t,
           child: Transform.translate(
-            offset: Offset(0, (1 - value) * 12),
-            child: child,
+            offset: Offset(0, (1 - t) * 14),
+            child: Transform.scale(
+              scale: 0.96 + (0.04 * t),
+              child: child,
+            ),
           ),
         );
       },
@@ -188,7 +291,7 @@ class StaggeredAppear extends StatelessWidget {
   }
 }
 
-/// Compact game tile used as a list leading visual (not a card grid).
+/// Compact game tile with sticker outline.
 class GameTileThumb extends StatelessWidget {
   const GameTileThumb({super.key, required this.asset, this.size = 48});
 
@@ -197,22 +300,56 @@ class GameTileThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Image.asset(
-          asset,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => ColoredBox(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Icon(
-              Icons.sports_esports,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.outline, width: 2.5),
+        color: AppColors.white,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        asset,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => ColoredBox(
+          color: AppColors.cyan,
+          child: Icon(
+            Icons.sports_esports,
+            color: AppColors.ink,
+            size: size * 0.45,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Brand wordmark — hero-level signal.
+class BrandWordmark extends StatelessWidget {
+  const BrandWordmark({
+    super.key,
+    this.style,
+    this.align = TextAlign.center,
+  });
+
+  final TextStyle? style;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.headlineLarge;
+    return Text(
+      'ゲーム通話',
+      textAlign: align,
+      style: (style ?? base)?.copyWith(
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.8,
+        color: AppColors.ink,
+        shadows: const [
+          Shadow(color: AppColors.cyan, offset: Offset(2, 2), blurRadius: 0),
+          Shadow(color: AppColors.magenta, offset: Offset(-1, 1), blurRadius: 0),
+        ],
       ),
     );
   }

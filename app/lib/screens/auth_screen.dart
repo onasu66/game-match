@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_theme.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
@@ -104,29 +105,40 @@ class _AuthScreenState extends State<AuthScreen>
         children: [
           ScreenHeroBanner(
             asset: ScreenAssets.authWelcome,
-            height: 200,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            height: 210,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  'ゲーム通話',
-                  style: text.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BrandWordmark(
+                        align: TextAlign.left,
+                        style: text.headlineSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'ログインしてマッチを始めよう',
+                        style: text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.magentaDeep,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'ログインしてマッチを始めよう',
-                  style: text.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                MascotBadge(asset: ScreenAssets.mascot, size: 72),
               ],
             ),
           ),
           TabBar(
             controller: _tabs,
+            indicatorColor: AppColors.magenta,
+            labelColor: AppColors.magentaDeep,
+            unselectedLabelColor: AppColors.ink.withValues(alpha: 0.55),
+            labelStyle: text.labelLarge,
             tabs: const [
               Tab(text: 'ログイン'),
               Tab(text: '新規登録'),

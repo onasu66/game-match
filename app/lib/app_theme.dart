@@ -1,38 +1,49 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Bundled Noto Sans JP family (see pubspec fonts).
 const String kAppFontFamily = 'NotoSansJP';
 
-/// Brand teal / cyan + coral accents (aligned with screen-art assets).
+/// Dopamine / candy pop palette (magenta · cyan · lemon · mint).
+/// Avoids teal-minimal, purple-on-white AI defaults, and cream×terracotta.
 class AppColors {
   AppColors._();
 
-  static const tealDeep = Color(0xFF0B4F5C);
-  static const teal = Color(0xFF176370);
-  static const cyan = Color(0xFF2BB8C8);
-  static const cyanSoft = Color(0xFFB8E8EF);
-  static const coral = Color(0xFFE07A5F);
-  static const coralSoft = Color(0xFFF3C9B8);
-  static const surface = Color(0xFFF4FAFB);
-  static const surfaceDim = Color(0xFFE4F0F2);
-  static const ink = Color(0xFF123038);
+  static const magenta = Color(0xFFFF2D95);
+  static const magentaDeep = Color(0xFFD6006E);
+  static const cyan = Color(0xFF00D4FF);
+  static const cyanDeep = Color(0xFF0090B8);
+  static const lemon = Color(0xFFFFE566);
+  static const mint = Color(0xFF7CFFCB);
+  static const ink = Color(0xFF1A0A14);
+  static const outline = Color(0xFF1A0A14);
+  static const surface = Color(0xFFFFF7FC);
+  static const surfaceAlt = Color(0xFFE8FBFF);
+  static const bubble = Color(0xFFFFE0F0);
+  static const white = Color(0xFFFFFFFF);
 }
 
 ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: AppColors.teal,
+  final colorScheme = ColorScheme(
     brightness: brightness,
-    primary: AppColors.teal,
-    onPrimary: Colors.white,
-    secondary: AppColors.coral,
-    onSecondary: Colors.white,
-    tertiary: AppColors.cyan,
+    primary: AppColors.magenta,
+    onPrimary: AppColors.white,
+    secondary: AppColors.cyan,
+    onSecondary: AppColors.ink,
+    tertiary: AppColors.lemon,
+    onTertiary: AppColors.ink,
+    error: const Color(0xFFE53935),
+    onError: AppColors.white,
     surface: AppColors.surface,
     onSurface: AppColors.ink,
-    primaryContainer: AppColors.cyanSoft,
-    onPrimaryContainer: AppColors.tealDeep,
-    secondaryContainer: AppColors.coralSoft,
-    onSecondaryContainer: AppColors.tealDeep,
+    primaryContainer: AppColors.bubble,
+    onPrimaryContainer: AppColors.magentaDeep,
+    secondaryContainer: AppColors.surfaceAlt,
+    onSecondaryContainer: AppColors.cyanDeep,
+    tertiaryContainer: AppColors.mint,
+    onTertiaryContainer: AppColors.ink,
+    outline: AppColors.outline,
+    outlineVariant: AppColors.outline.withValues(alpha: 0.35),
   );
 
   // Do not set ThemeData.fontFamily — that overrides Material Icons and
@@ -43,15 +54,18 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     scaffoldBackgroundColor: AppColors.surface,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.72),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      fillColor: AppColors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.outline, width: 2.5),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppColors.teal.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.outline, width: 2.5),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.cyan, width: 1.6),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.magenta, width: 3),
       ),
     ),
   );
@@ -67,69 +81,94 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     fontFamilyFallback: const [kAppFontFamily],
   );
 
+  final stickerShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(18),
+    side: const BorderSide(color: AppColors.outline, width: 2.5),
+  );
+
   return base.copyWith(
     textTheme: textTheme.copyWith(
       headlineLarge: textTheme.headlineLarge?.copyWith(
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.5,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.8,
+        height: 1.05,
       ),
       headlineSmall: textTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
       ),
-      titleLarge: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      titleLarge: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+      titleMedium: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      labelLarge: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
     ),
     primaryTextTheme: primaryTextTheme,
     appBarTheme: base.appBarTheme.copyWith(
-      backgroundColor: AppColors.surface.withValues(alpha: 0.92),
+      backgroundColor: AppColors.surface.withValues(alpha: 0.94),
       foregroundColor: AppColors.ink,
       elevation: 0,
-      scrolledUnderElevation: 0.5,
+      scrolledUnderElevation: 0,
       titleTextStyle: textTheme.titleLarge?.copyWith(
         color: AppColors.ink,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
       ),
     ),
     floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
-      backgroundColor: AppColors.teal,
-      foregroundColor: Colors.white,
+      backgroundColor: AppColors.lemon,
+      foregroundColor: AppColors.ink,
+      elevation: 0,
+      shape: stickerShape,
       extendedTextStyle: textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w800,
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.teal,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        backgroundColor: AppColors.magenta,
+        foregroundColor: AppColors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        shape: stickerShape,
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.tealDeep,
-        side: BorderSide(color: AppColors.teal.withValues(alpha: 0.45)),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: textTheme.labelLarge,
+        foregroundColor: AppColors.ink,
+        backgroundColor: AppColors.white,
+        side: const BorderSide(color: AppColors.outline, width: 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.teal,
-        textStyle: textTheme.labelLarge,
+        foregroundColor: AppColors.magentaDeep,
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
-      labelStyle: textTheme.labelLarge,
-      selectedColor: AppColors.cyanSoft,
-      secondarySelectedColor: AppColors.coralSoft,
-      side: BorderSide(color: AppColors.teal.withValues(alpha: 0.25)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      backgroundColor: AppColors.white,
+      selectedColor: AppColors.mint,
+      secondarySelectedColor: AppColors.cyan,
+      labelStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      secondaryLabelStyle:
+          textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      side: const BorderSide(color: AppColors.outline, width: 2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      showCheckmark: false,
     ),
     dividerTheme: DividerThemeData(
-      color: AppColors.teal.withValues(alpha: 0.12),
+      color: AppColors.outline.withValues(alpha: 0.12),
       space: 1,
+      thickness: 2,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.ink,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppColors.white),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      behavior: SnackBarBehavior.floating,
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {

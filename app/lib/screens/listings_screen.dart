@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_theme.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
@@ -43,7 +44,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final created = await Navigator.of(context).push<bool>(
-            fadeRoute(const CreateListingScreen()),
+            bounceFadeRoute(const CreateListingScreen()),
           );
           if (created == true) _reload();
         },
@@ -56,7 +57,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
             bottom: false,
             child: ScreenHeroBanner(
               asset: ScreenAssets.homeHero,
-              height: 156,
+              height: 168,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -65,18 +66,16 @@ class _ListingsScreenState extends State<ListingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'ゲーム通話',
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                        BrandWordmark(
+                          align: TextAlign.left,
+                          style: text.headlineSmall,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '募集一覧',
                           style: text.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w600,
+                            color: AppColors.magentaDeep,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -155,6 +154,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
                 if (items.isEmpty) {
                   return EmptyStateArt(
                     asset: ScreenAssets.listingsEmpty,
+                    mascotAsset: ScreenAssets.mascot,
                     title: 'まだ募集がありません',
                     message: '最初の募集を作成して、仲間を集めましょう。',
                   );
@@ -177,7 +177,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
                         ),
                         title: Text(
                           l.game,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
                           '${l.hostDisplayName}${l.hostIsPremium ? ' ★' : ''} · ${l.memberCount}/${l.slots}人'
@@ -191,7 +191,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
                               Icon(
                                 Icons.workspace_premium,
                                 size: 20,
-                                color: Theme.of(context).colorScheme.secondary,
+                                color: AppColors.magenta,
                               ),
                             const Icon(Icons.chevron_right),
                           ],

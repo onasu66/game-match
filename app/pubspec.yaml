@@ -85,7 +85,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/screen-art/
+    - assets/dopa-art/
+    - assets/dopa-art/tiles/
 
   fonts:
     - family: NotoSansJP

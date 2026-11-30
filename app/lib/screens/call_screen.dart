@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../app_theme.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -209,102 +210,122 @@ class _CallScreenState extends State<CallScreen> {
       body: AtmosphereBackground(
         asset: ScreenAssets.callAtmosphere,
         child: SafeArea(
-          child: _connecting
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null && _room == null
-                  ? _ErrorBody(
-                      message: _error!,
-                      onRetry: _connect,
-                      onClose: _leave,
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'ゲーム通話',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelLarge
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'マイクは任意です。ミュートのまま聞けます。',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Text(
-                            '参加者',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Expanded(
-                            child: ListView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: BrandWordmark(
+                        align: TextAlign.left,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    MascotBadge(
+                      asset: ScreenAssets.mascot,
+                      size: 56,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'マイクは任意です。ミュートのまま聞けます。',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.magentaDeep,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _connecting
+                      ? const Center(child: CircularProgressIndicator())
+                      : _error != null && _room == null
+                          ? _ErrorBody(
+                              message: _error!,
+                              onRetry: _connect,
+                              onClose: _leave,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _ParticipantTile(
-                                  name: localName,
-                                  isLocal: true,
-                                  micOn: _micEnabled,
-                                ),
-                                ..._remotes.map(
-                                  (p) => _ParticipantTile(
-                                    name:
-                                        p.name.isNotEmpty ? p.name : p.identity,
-                                    isLocal: false,
-                                    micOn: p.isMicrophoneEnabled(),
+                                if (_error != null) ...[
+                                  Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.error,
+                                    ),
                                   ),
+                                  const SizedBox(height: 8),
+                                ],
+                                Text(
+                                  '参加者',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 8),
+                                Expanded(
+                                  child: ListView(
+                                    children: [
+                                      _ParticipantTile(
+                                        name: localName,
+                                        isLocal: true,
+                                        micOn: _micEnabled,
+                                      ),
+                                      ..._remotes.map(
+                                        (p) => _ParticipantTile(
+                                          name: p.name.isNotEmpty
+                                              ? p.name
+                                              : p.identity,
+                                          isLocal: false,
+                                          micOn: p.isMicrophoneEnabled(),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FilledButton.tonalIcon(
+                                        onPressed:
+                                            _togglingMic ? null : _toggleMic,
+                                        icon: Icon(
+                                          _micEnabled
+                                              ? Icons.mic
+                                              : Icons.mic_off,
+                                        ),
+                                        label: Text(
+                                          _micEnabled ? 'ミュートする' : 'ミュート解除',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                          foregroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .onError,
+                                        ),
+                                        onPressed: _leave,
+                                        icon: const Icon(Icons.call_end),
+                                        label: const Text('退室'),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.tonalIcon(
-                                  onPressed:
-                                      _togglingMic ? null : _toggleMic,
-                                  icon: Icon(
-                                    _micEnabled ? Icons.mic : Icons.mic_off,
-                                  ),
-                                  label: Text(
-                                    _micEnabled ? 'ミュートする' : 'ミュート解除',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor:
-                                        Theme.of(context).colorScheme.error,
-                                    foregroundColor:
-                                        Theme.of(context).colorScheme.onError,
-                                  ),
-                                  onPressed: _leave,
-                                  icon: const Icon(Icons.call_end),
-                                  label: const Text('退室'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
