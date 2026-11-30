@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/page_transitions.dart';
+import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 import 'call_screen.dart';
 
 class ListingDetailScreen extends StatefulWidget {
@@ -61,8 +64,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   void _openCall(Listing listing) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CallScreen(
+      slideUpRoute<void>(
+        CallScreen(
           listingId: listing.id,
           gameTitle: listing.game,
         ),
@@ -275,108 +278,159 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
           final l = snap.data!;
           final already = me != null &&
               l.members.any((m) => m.userId == me.id);
+          final text = Theme.of(context).textTheme;
+          final scheme = Theme.of(context).colorScheme;
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.zero,
             children: [
-              Text(l.game, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Text('ホスト: ${l.hostDisplayName}'),
-                  if (l.hostIsPremium) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.workspace_premium,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GameTileThumb(
+                      asset: ScreenAssets.tileForGame(l.game),
+                      size: 72,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.game,
+                            style: text.headlineSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Flexible(child: Text('ホスト: ${l.hostDisplayName}')),
+                              if (l.hostIsPremium) ...[
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.workspace_premium,
+                                  size: 18,
+                                  color: scheme.secondary,
+                                ),
+                              ],
+                            ],
+                          ),
+                          Text('人数: ${l.memberCount}/${l.slots}'),
+                          if (l.rankNote.isNotEmpty) Text('ランク: ${l.rankNote}'),
+                          Text(l.voiceOptional ? 'マイク: 任意' : 'マイク: 希望あり'),
+                        ],
+                      ),
                     ),
                   ],
-                ],
+                ),
               ),
-              Text('人数: ${l.memberCount}/${l.slots}'),
-              if (l.rankNote.isNotEmpty) Text('ランク: ${l.rankNote}'),
-              Text(l.voiceOptional ? 'マイク: 任意' : 'マイク: 希望あり'),
               if (l.description.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(l.description),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(l.description),
+                ),
               ],
               const SizedBox(height: 24),
-              Text('参加者', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                'マッチ後は参加者を評価・通報できます',
-                style: Theme.of(context).textTheme.bodySmall,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text('参加者', style: text.titleMedium),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                child: Text(
+                  'マッチ後は参加者を評価・通報できます',
+                  style: text.bodySmall,
+                ),
               ),
               const SizedBox(height: 8),
               ...l.members.map((m) {
                 final isMe = me != null && m.userId == me.id;
                 final myScore = l.myScoreFor(m.userId);
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    child: Icon(
-                      m.isPremium ? Icons.workspace_premium : Icons.person,
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: scheme.primaryContainer,
+                      child: Icon(
+                        m.isPremium ? Icons.workspace_premium : Icons.person,
+                        color: scheme.onPrimaryContainer,
+                      ),
                     ),
+                    title: Text(
+                      m.isPremium ? '${m.displayName} · Premium' : m.displayName,
+                    ),
+                    subtitle: Text(
+                      [
+                        m.userId == l.hostId ? 'ホスト' : '参加者',
+                        if (myScore != null) 'あなたの評価: $myScore',
+                      ].join(' · '),
+                    ),
+                    trailing: isMe || !already
+                        ? null
+                        : PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'rate') {
+                                _rateMember(l, m);
+                              } else if (value == 'report') {
+                                _reportMember(l, m);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'rate',
+                                child:
+                                    Text(myScore == null ? '評価する' : '評価を変更'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'report',
+                                child: Text('通報する'),
+                              ),
+                            ],
+                          ),
                   ),
-                  title: Text(
-                    m.isPremium ? '${m.displayName} · Premium' : m.displayName,
-                  ),
-                  subtitle: Text(
-                    [
-                      m.userId == l.hostId ? 'ホスト' : '参加者',
-                      if (myScore != null) 'あなたの評価: $myScore',
-                    ].join(' · '),
-                  ),
-                  trailing: isMe || !already
-                      ? null
-                      : PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'rate') {
-                              _rateMember(l, m);
-                            } else if (value == 'report') {
-                              _reportMember(l, m);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'rate',
-                              child: Text(myScore == null ? '評価する' : '評価を変更'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'report',
-                              child: Text('通報する'),
-                            ),
-                          ],
-                        ),
                 );
               }),
               if (_joinError != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _joinError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    _joinError!,
+                    style: TextStyle(color: scheme.error),
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
-              if (!already)
-                FilledButton(
-                  onPressed: _joining ? null : _join,
-                  child: Text(_joining ? '参加中…' : 'この募集に参加'),
-                )
-              else ...[
-                const Text('すでに参加しています'),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => _openCall(l),
-                  icon: const Icon(Icons.headset_mic),
-                  label: const Text('通話ルームに入る'),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'マイクなしでも参加できます。入室後にミュート解除できます。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                child: !already
+                    ? FilledButton(
+                        onPressed: _joining ? null : _join,
+                        child: Text(_joining ? '参加中…' : 'この募集に参加'),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'すでに参加しています',
+                            style: text.bodyMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: () => _openCall(l),
+                            icon: const Icon(Icons.headset_mic),
+                            label: const Text('通話ルームに入る'),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'マイクなしでも参加できます。入室後にミュート解除できます。',
+                            style: text.bodySmall,
+                          ),
+                        ],
+                      ),
+              ),
             ],
           );
         },

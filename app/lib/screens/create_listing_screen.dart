@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 
 class CreateListingScreen extends StatefulWidget {
   const CreateListingScreen({super.key});
@@ -56,16 +58,27 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          DropdownButtonFormField<String>(
-            // ignore: deprecated_member_use
-            value: _game,
-            decoration: const InputDecoration(labelText: 'タイトル'),
-            items: kGames
-                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) setState(() => _game = v);
-            },
+          Row(
+            children: [
+              GameTileThumb(
+                asset: ScreenAssets.tileForGame(_game),
+                size: 56,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
+                  value: _game,
+                  decoration: const InputDecoration(labelText: 'タイトル'),
+                  items: kGames
+                      .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _game = v);
+                  },
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           TextField(

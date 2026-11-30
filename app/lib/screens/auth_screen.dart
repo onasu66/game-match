@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -96,99 +98,129 @@ class _AuthScreenState extends State<AuthScreen>
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ログイン / 登録'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'ログイン'),
-            Tab(text: '新規登録'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _pad(
-            children: [
-              TextField(
-                controller: _loginEmail,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'メール'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _loginPassword,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'パスワード'),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _busy ? null : _login,
-                child: Text(_busy ? '送信中…' : 'ログイン'),
-              ),
+          ScreenHeroBanner(
+            asset: ScreenAssets.authWelcome,
+            height: 200,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ゲーム通話',
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'ログインしてマッチを始めよう',
+                  style: text.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TabBar(
+            controller: _tabs,
+            tabs: const [
+              Tab(text: 'ログイン'),
+              Tab(text: '新規登録'),
             ],
           ),
-          _pad(
-            children: [
-              TextField(
-                controller: _regName,
-                decoration: const InputDecoration(labelText: '表示名'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _regEmail,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'メール'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _regPassword,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'パスワード（8文字以上）',
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _pad(
+                  children: [
+                    TextField(
+                      controller: _loginEmail,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'メール'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _loginPassword,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'パスワード'),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : _login,
+                      child: Text(_busy ? '送信中…' : 'ログイン'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  _birthDate == null
-                      ? '生年月日を選択'
-                      : '生年月日: ${_fmt(_birthDate!)}',
-                ),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: _pickBirthDate,
-              ),
-              const SizedBox(height: 8),
-              Text('好きなタイトル（任意）', style: Theme.of(context).textTheme.titleSmall),
-              Wrap(
-                spacing: 8,
-                children: kGames
-                    .map(
-                      (g) => FilterChip(
-                        label: Text(g),
-                        selected: _favorites.contains(g),
-                        onSelected: (v) {
-                          setState(() {
-                            if (v) {
-                              _favorites.add(g);
-                            } else {
-                              _favorites.remove(g);
-                            }
-                          });
-                        },
+                _pad(
+                  children: [
+                    TextField(
+                      controller: _regName,
+                      decoration: const InputDecoration(labelText: '表示名'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _regEmail,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'メール'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _regPassword,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'パスワード（8文字以上）',
                       ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _busy ? null : _register,
-                child: Text(_busy ? '送信中…' : '登録する'),
-              ),
-            ],
+                    ),
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        _birthDate == null
+                            ? '生年月日を選択'
+                            : '生年月日: ${_fmt(_birthDate!)}',
+                      ),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: _pickBirthDate,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '好きなタイトル（任意）',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: kGames
+                          .map(
+                            (g) => FilterChip(
+                              label: Text(g),
+                              selected: _favorites.contains(g),
+                              onSelected: (v) {
+                                setState(() {
+                                  if (v) {
+                                    _favorites.add(g);
+                                  } else {
+                                    _favorites.remove(g);
+                                  }
+                                });
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : _register,
+                      child: Text(_busy ? '送信中…' : '登録する'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -197,7 +229,7 @@ class _AuthScreenState extends State<AuthScreen>
 
   Widget _pad({required List<Widget> children}) {
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       children: [
         if (_localError != null) ...[
           Text(

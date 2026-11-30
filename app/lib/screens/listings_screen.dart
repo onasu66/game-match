@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/page_transitions.dart';
+import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 import 'create_listing_screen.dart';
 import 'listing_detail_screen.dart';
 import 'profile_screen.dart';
@@ -35,31 +38,12 @@ class _ListingsScreenState extends State<ListingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('募集一覧'),
-        actions: [
-          IconButton(
-            tooltip: 'プロフィール',
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-              _reload();
-            },
-            icon: const Icon(Icons.person_outline),
-          ),
-          IconButton(
-            tooltip: '更新',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final created = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(builder: (_) => const CreateListingScreen()),
+            fadeRoute(const CreateListingScreen()),
           );
           if (created == true) _reload();
         },
@@ -68,6 +52,55 @@ class _ListingsScreenState extends State<ListingsScreen> {
       ),
       body: Column(
         children: [
+          SafeArea(
+            bottom: false,
+            child: ScreenHeroBanner(
+              asset: ScreenAssets.homeHero,
+              height: 156,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'ゲーム通話',
+                          style: text.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '募集一覧',
+                          style: text.titleMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'プロフィール',
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        fadeRoute(const ProfileScreen()),
+                      );
+                      _reload();
+                    },
+                    icon: const Icon(Icons.person_outline),
+                  ),
+                  IconButton(
+                    tooltip: '更新',
+                    onPressed: _reload,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+            ),
+          ),
           SizedBox(
             height: 52,
             child: ListView(
@@ -120,40 +153,58 @@ class _ListingsScreenState extends State<ListingsScreen> {
                 }
                 final items = snap.data ?? [];
                 if (items.isEmpty) {
-                  return const Center(child: Text('募集がありません。作成してみましょう。'));
+                  return EmptyStateArt(
+                    asset: ScreenAssets.listingsEmpty,
+                    title: 'まだ募集がありません',
+                    message: '最初の募集を作成して、仲間を集めましょう。',
+                  );
                 }
                 return ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 88),
                   itemCount: items.length,
                   separatorBuilder: (context, index) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final l = items[i];
-                    return ListTile(
-                      title: Text(l.game),
-                      subtitle: Text(
-                        '${l.hostDisplayName}${l.hostIsPremium ? ' ★' : ''} · ${l.memberCount}/${l.slots}人'
-                        '${l.rankNote.isEmpty ? '' : ' · ${l.rankNote}'}'
-                        '${l.voiceOptional ? ' · マイク任意' : ' · マイク希望'}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (l.hostIsPremium)
-                            Icon(
-                              Icons.workspace_premium,
-                              size: 20,
-                              color: Theme.of(context).colorScheme.primary,
+                    return StaggeredAppear(
+                      index: i,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        leading: GameTileThumb(
+                          asset: ScreenAssets.tileForGame(l.game),
+                        ),
+                        title: Text(
+                          l.game,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          '${l.hostDisplayName}${l.hostIsPremium ? ' ★' : ''} · ${l.memberCount}/${l.slots}人'
+                          '${l.rankNote.isEmpty ? '' : ' · ${l.rankNote}'}'
+                          '${l.voiceOptional ? ' · マイク任意' : ' · マイク希望'}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (l.hostIsPremium)
+                              Icon(
+                                Icons.workspace_premium,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            slideForwardRoute(
+                              ListingDetailScreen(listingId: l.id),
                             ),
-                          const Icon(Icons.chevron_right),
-                        ],
+                          );
+                          _reload();
+                        },
                       ),
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ListingDetailScreen(listingId: l.id),
-                          ),
-                        );
-                        _reload();
-                      },
                     );
                   },
                 );
