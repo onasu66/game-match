@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/models.dart';
+import '../platform/store_billing.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
 
@@ -287,10 +288,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 16),
           Text('ポイントを購入', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
+          if (isIosStoreBillingRestricted) ...[
+            Text(
+              'App Store 版ではポイント／プレミアム購入に In-App Purchase が必要です。'
+              '現在 IAP 未実装のため、iOS では外部決済（Stripe）を表示しません。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+          ],
           if (packs.isEmpty)
             const Text('パック情報を読み込み中…')
           else
             ...packs.map((pack) {
+              final showStripe = allowExternalStripeCheckout &&
+                  billing?.stripeEnabled == true;
+              final showMock = allowMockPurchaseUi &&
+                  billing?.mockPurchaseAvailable == true;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
@@ -298,13 +311,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(
                       child: Text('${pack.name} · ¥${pack.priceJpy}'),
                     ),
-                    if (billing?.stripeEnabled == true)
+                    if (showStripe)
                       FilledButton.tonal(
                         onPressed:
                             _billingBusy ? null : () => _startCheckout(pack.id),
                         child: Text(_billingBusy ? '…' : '購入'),
                       ),
-                    if (billing?.mockPurchaseAvailable == true) ...[
+                    if (showMock) ...[
                       const SizedBox(width: 8),
                       OutlinedButton(
                         onPressed: _billingBusy
@@ -318,8 +331,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               );
             }),
           if (billing != null &&
-              billing.stripeEnabled != true &&
-              billing.mockPurchaseAvailable != true)
+              !(allowExternalStripeCheckout && billing.stripeEnabled) &&
+              !(allowMockPurchaseUi && billing.mockPurchaseAvailable) &&
+              !isIosStoreBillingRestricted)
             const Text('現在購入手段が利用できません。'),
           const SizedBox(height: 24),
           Text('ポイント履歴', style: Theme.of(context).textTheme.titleSmall),
@@ -356,7 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           const SizedBox(height: 8),
-          if (billing?.stripeEnabled == true)
+          if (allowExternalStripeCheckout && billing?.stripeEnabled == true)
             FilledButton.tonal(
               onPressed:
                   _billingBusy ? null : () => _startCheckout('premium_30d'),
@@ -368,7 +382,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : 'プレミアムを購入',
               ),
             ),
-          if (billing?.mockPurchaseAvailable == true) ...[
+          if (allowMockPurchaseUi && billing?.mockPurchaseAvailable == true) ...[
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed:
