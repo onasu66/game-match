@@ -6,6 +6,8 @@ import '../models/models.dart';
 import '../platform/store_billing.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -152,6 +154,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final packs = billing?.packs ?? const <PointPack>[];
     final rules = billing?.rulesJa ?? const <String>[];
 
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('プロフィール'),
@@ -177,219 +182,259 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.zero,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('メール: ${user.email}')),
-              if (isPremium)
-                Chip(
-                  avatar: Icon(
-                    Icons.workspace_premium,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
+          ScreenHeroBanner(
+            asset: ScreenAssets.profileHeader,
+            height: 148,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ゲーム通話',
+                  style: text.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
                   ),
-                  label: const Text('Premium'),
                 ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  user.displayName,
+                  style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Row(
+              children: [
+                Expanded(child: Text('メール: ${user.email}')),
+                if (isPremium)
+                  Chip(
+                    avatar: Icon(
+                      Icons.workspace_premium,
+                      size: 18,
+                      color: scheme.secondary,
+                    ),
+                    label: const Text('Premium'),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: '表示名'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: TextField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: '表示名'),
+            ),
           ),
-          const SizedBox(height: 16),
-          Text('好きなタイトル', style: Theme.of(context).textTheme.titleSmall),
-          Wrap(
-            spacing: 8,
-            children: kGames
-                .map(
-                  (g) => FilterChip(
-                    label: Text(g),
-                    selected: _favorites.contains(g),
-                    onSelected: (v) {
-                      setState(() {
-                        if (v) {
-                          _favorites.add(g);
-                        } else {
-                          _favorites.remove(g);
-                        }
-                      });
-                    },
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Text(_busy ? '保存中…' : '保存'),
-          ),
-          const SizedBox(height: 32),
-          Text('受け取った評価', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          if (_ratingError != null)
-            Text(
-              _ratingError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            )
-          else if (_ratingSummary == null)
-            const Text('読み込み中…')
-          else if (_ratingSummary!.count == 0)
-            Text(
-              'まだ評価はありません',
-              style: Theme.of(context).textTheme.bodyMedium,
-            )
-          else
-            Text(
-              '平均 ${_ratingSummary!.averageScore?.toStringAsFixed(1) ?? '-'} / 5'
-              '（${_ratingSummary!.count}件）',
-            ),
-          const SizedBox(height: 32),
-          Text('ポイント', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(
-            '残高: $points pt',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          if (billing?.freeCallsRemainingToday != null)
-            Text(
-              '本日の無料通話 残り ${billing!.freeCallsRemainingToday} 回',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'ポイントが主課金です。プレミアム（30日）は共存し、同時募集の無料枠を広げます。',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          if (rules.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            ...rules.map(
-              (r) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('・$r', style: Theme.of(context).textTheme.bodySmall),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            Text(
-              '・募集: 無料同時 ${(billing?.freeMaxOpenListings ?? 1)} 件、追加 ${(billing?.extraListingCost ?? 50)} pt\n'
-              '・通話: 1日 ${(billing?.freeCallsPerDay ?? 1)} 回無料、超過 ${(billing?.callCost ?? 20)} pt',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-          if (_billingError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _billingError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Text('ポイントを購入', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (isIosStoreBillingRestricted) ...[
-            Text(
-              'App Store 版ではポイント／プレミアム購入に In-App Purchase が必要です。'
-              '現在 IAP 未実装のため、iOS では外部決済（Stripe）を表示しません。',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (packs.isEmpty)
-            const Text('パック情報を読み込み中…')
-          else
-            ...packs.map((pack) {
-              final showStripe = allowExternalStripeCheckout &&
-                  billing?.stripeEnabled == true;
-              final showMock = allowMockPurchaseUi &&
-                  billing?.mockPurchaseAvailable == true;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('${pack.name} · ¥${pack.priceJpy}'),
-                    ),
-                    if (showStripe)
-                      FilledButton.tonal(
-                        onPressed:
-                            _billingBusy ? null : () => _startCheckout(pack.id),
-                        child: Text(_billingBusy ? '…' : '購入'),
-                      ),
-                    if (showMock) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: _billingBusy
-                            ? null
-                            : () => _mockPurchase(pack.id),
-                        child: const Text('モック'),
-                      ),
-                    ],
-                  ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('好きなタイトル', style: text.titleSmall),
+                Wrap(
+                  spacing: 8,
+                  children: kGames
+                      .map(
+                        (g) => FilterChip(
+                          label: Text(g),
+                          selected: _favorites.contains(g),
+                          onSelected: (v) {
+                            setState(() {
+                              if (v) {
+                                _favorites.add(g);
+                              } else {
+                                _favorites.remove(g);
+                              }
+                            });
+                          },
+                        ),
+                      )
+                      .toList(),
                 ),
-              );
-            }),
-          if (billing != null &&
-              !(allowExternalStripeCheckout && billing.stripeEnabled) &&
-              !(allowMockPurchaseUi && billing.mockPurchaseAvailable) &&
-              !isIosStoreBillingRestricted)
-            const Text('現在購入手段が利用できません。'),
-          const SizedBox(height: 24),
-          Text('ポイント履歴', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (billing == null)
-            const Text('読み込み中…')
-          else if (billing.history.isEmpty)
-            Text(
-              'まだ履歴がありません',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else
-            ...billing.history.take(15).map((e) {
-              final sign = e.delta > 0 ? '+' : '';
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(e.labelJa),
-                subtitle: Text(e.createdAt),
-                trailing: Text('$sign${e.delta} → ${e.balanceAfter}'),
-              );
-            }),
-          const SizedBox(height: 24),
-          Text('プレミアム（任意）', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(
-            isPremium
-                ? 'プレミアム有効（同時募集無料枠 ${billing?.premiumMaxOpenListings ?? 5} 件）'
-                : '未加入。同時募集無料枠を ${billing?.premiumMaxOpenListings ?? 5} 件に広げます（¥${billing?.premiumPriceJpy ?? 480} / ${billing?.premiumDurationDays ?? 30}日）。',
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _busy ? null : _save,
+                  child: Text(_busy ? '保存中…' : '保存'),
+                ),
+                const SizedBox(height: 32),
+                Text('受け取った評価', style: text.titleMedium),
+                const SizedBox(height: 8),
+                if (_ratingError != null)
+                  Text(
+                    _ratingError!,
+                    style: TextStyle(color: scheme.error),
+                  )
+                else if (_ratingSummary == null)
+                  const Text('読み込み中…')
+                else if (_ratingSummary!.count == 0)
+                  Text(
+                    'まだ評価はありません',
+                    style: text.bodyMedium,
+                  )
+                else
+                  Text(
+                    '平均 ${_ratingSummary!.averageScore?.toStringAsFixed(1) ?? '-'} / 5'
+                    '（${_ratingSummary!.count}件）',
+                  ),
+                const SizedBox(height: 32),
+                Text('ポイント', style: text.titleMedium),
+                const SizedBox(height: 8),
+                Text(
+                  '残高: $points pt',
+                  style: text.headlineSmall,
+                ),
+                if (billing?.freeCallsRemainingToday != null)
+                  Text(
+                    '本日の無料通話 残り ${billing!.freeCallsRemainingToday} 回',
+                    style: text.bodySmall,
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  'ポイントが主課金です。プレミアム（30日）は共存し、同時募集の無料枠を広げます。',
+                  style: text.bodySmall,
+                ),
+                if (rules.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ...rules.map(
+                    (r) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('・$r', style: text.bodySmall),
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '・募集: 無料同時 ${(billing?.freeMaxOpenListings ?? 1)} 件、追加 ${(billing?.extraListingCost ?? 50)} pt\n'
+                    '・通話: 1日 ${(billing?.freeCallsPerDay ?? 1)} 回無料、超過 ${(billing?.callCost ?? 20)} pt',
+                    style: text.bodySmall,
+                  ),
+                ],
+                if (_billingError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _billingError!,
+                    style: TextStyle(color: scheme.error),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text('ポイントを購入', style: text.titleSmall),
+                const SizedBox(height: 8),
+                if (isIosStoreBillingRestricted) ...[
+                  Text(
+                    'App Store 版ではポイント／プレミアム購入に In-App Purchase が必要です。'
+                    '現在 IAP 未実装のため、iOS では外部決済（Stripe）を表示しません。',
+                    style: text.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (packs.isEmpty)
+                  const Text('パック情報を読み込み中…')
+                else
+                  ...packs.map((pack) {
+                    final showStripe = allowExternalStripeCheckout &&
+                        billing?.stripeEnabled == true;
+                    final showMock = allowMockPurchaseUi &&
+                        billing?.mockPurchaseAvailable == true;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('${pack.name} · ¥${pack.priceJpy}'),
+                          ),
+                          if (showStripe)
+                            FilledButton.tonal(
+                              onPressed: _billingBusy
+                                  ? null
+                                  : () => _startCheckout(pack.id),
+                              child: Text(_billingBusy ? '…' : '購入'),
+                            ),
+                          if (showMock) ...[
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: _billingBusy
+                                  ? null
+                                  : () => _mockPurchase(pack.id),
+                              child: const Text('モック'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
+                if (billing != null &&
+                    !(allowExternalStripeCheckout && billing.stripeEnabled) &&
+                    !(allowMockPurchaseUi && billing.mockPurchaseAvailable) &&
+                    !isIosStoreBillingRestricted)
+                  const Text('現在購入手段が利用できません。'),
+                const SizedBox(height: 24),
+                Text('ポイント履歴', style: text.titleSmall),
+                const SizedBox(height: 8),
+                if (billing == null)
+                  const Text('読み込み中…')
+                else if (billing.history.isEmpty)
+                  Text(
+                    'まだ履歴がありません',
+                    style: text.bodySmall,
+                  )
+                else
+                  ...billing.history.take(15).map((e) {
+                    final sign = e.delta > 0 ? '+' : '';
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(e.labelJa),
+                      subtitle: Text(e.createdAt),
+                      trailing: Text('$sign${e.delta} → ${e.balanceAfter}'),
+                    );
+                  }),
+                const SizedBox(height: 24),
+                Text('プレミアム（任意）', style: text.titleMedium),
+                const SizedBox(height: 8),
+                Text(
+                  isPremium
+                      ? 'プレミアム有効（同時募集無料枠 ${billing?.premiumMaxOpenListings ?? 5} 件）'
+                      : '未加入。同時募集無料枠を ${billing?.premiumMaxOpenListings ?? 5} 件に広げます（¥${billing?.premiumPriceJpy ?? 480} / ${billing?.premiumDurationDays ?? 30}日）。',
+                ),
+                if (isPremium && premiumUntil != null)
+                  Text(
+                    '有効期限: $premiumUntil',
+                    style: text.bodySmall,
+                  ),
+                const SizedBox(height: 8),
+                if (allowExternalStripeCheckout &&
+                    billing?.stripeEnabled == true)
+                  FilledButton.tonal(
+                    onPressed: _billingBusy
+                        ? null
+                        : () => _startCheckout('premium_30d'),
+                    child: Text(
+                      _billingBusy
+                          ? '準備中…'
+                          : isPremium
+                              ? 'プレミアムを延長'
+                              : 'プレミアムを購入',
+                    ),
+                  ),
+                if (allowMockPurchaseUi &&
+                    billing?.mockPurchaseAvailable == true) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _billingBusy
+                        ? null
+                        : () => _mockPurchase('premium_30d'),
+                    child: const Text('プレミアム モック購入'),
+                  ),
+                ],
+              ],
+            ),
           ),
-          if (isPremium && premiumUntil != null)
-            Text(
-              '有効期限: $premiumUntil',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          const SizedBox(height: 8),
-          if (allowExternalStripeCheckout && billing?.stripeEnabled == true)
-            FilledButton.tonal(
-              onPressed:
-                  _billingBusy ? null : () => _startCheckout('premium_30d'),
-              child: Text(
-                _billingBusy
-                    ? '準備中…'
-                    : isPremium
-                        ? 'プレミアムを延長'
-                        : 'プレミアムを購入',
-              ),
-            ),
-          if (allowMockPurchaseUi && billing?.mockPurchaseAvailable == true) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed:
-                  _billingBusy ? null : () => _mockPurchase('premium_30d'),
-              child: const Text('プレミアム モック購入'),
-            ),
-          ],
         ],
       ),
     );
