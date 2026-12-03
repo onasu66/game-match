@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_theme.dart';
 import '../services/session.dart';
 import '../ui/screen_assets.dart';
+import '../ui/visuals.dart';
 
 class AgeGateScreen extends StatelessWidget {
   const AgeGateScreen({super.key});
@@ -17,6 +19,7 @@ class AgeGateScreen extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
+          DecoratedBox(decoration: candyBackdrop()),
           Image.asset(
             ScreenAssets.authWelcome,
             fit: BoxFit.cover,
@@ -30,11 +33,11 @@ class AgeGateScreen extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  scheme.surface.withValues(alpha: 0.25),
-                  scheme.surface.withValues(alpha: 0.72),
+                  scheme.surface.withValues(alpha: 0.15),
+                  scheme.surface.withValues(alpha: 0.55),
                   scheme.surface.withValues(alpha: 0.96),
                 ],
-                stops: const [0.0, 0.45, 0.78],
+                stops: const [0.0, 0.42, 0.78],
               ),
             ),
           ),
@@ -44,21 +47,19 @@ class AgeGateScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Spacer(flex: 3),
-                  Text(
-                    'ゲーム通話',
-                    style: text.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: scheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
+                  const Spacer(flex: 1),
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: MascotBadge(asset: ScreenAssets.mascot, size: 148),
                   ),
+                  const SizedBox(height: 18),
+                  const BrandWordmark(),
                   const SizedBox(height: 10),
                   Text(
                     'ボイスでつながるマッチ体験',
                     style: text.titleMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.magentaDeep,
+                      fontWeight: FontWeight.w800,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -66,8 +67,9 @@ class AgeGateScreen extends StatelessWidget {
                   Text(
                     'マッチ募集に参加するには、18歳以上である必要があります。',
                     style: text.bodyLarge?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.85),
+                      color: scheme.onSurface.withValues(alpha: 0.88),
                       height: 1.45,
+                      fontWeight: FontWeight.w600,
                     ),
                     textAlign: TextAlign.center,
                   ),

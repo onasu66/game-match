@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../platform/store_billing.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../app_theme.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -186,23 +187,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           ScreenHeroBanner(
             asset: ScreenAssets.profileHeader,
-            height: 148,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            height: 160,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  'ゲーム通話',
-                  style: text.labelLarge?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BrandWordmark(
+                        align: TextAlign.left,
+                        style: text.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        user.displayName,
+                        style: text.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  user.displayName,
-                  style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-                ),
+                MascotBadge(asset: ScreenAssets.mascot, size: 68),
               ],
             ),
           ),

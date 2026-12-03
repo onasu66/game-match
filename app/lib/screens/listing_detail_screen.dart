@@ -310,7 +310,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                 Icon(
                                   Icons.workspace_premium,
                                   size: 18,
-                                  color: scheme.secondary,
+                                  color: scheme.primary,
                                 ),
                               ],
                             ],
