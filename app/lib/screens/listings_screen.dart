@@ -148,7 +148,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
                   final msg = snap.error is ApiException
                       ? (snap.error as ApiException).message
                       : snap.error.toString();
-                  return Center(child: Text(msg));
+                  return ErrorRetryPanel(message: msg, onRetry: _reload);
                 }
                 final items = snap.data ?? [];
                 if (items.isEmpty) {
@@ -157,6 +157,13 @@ class _ListingsScreenState extends State<ListingsScreen> {
                     mascotAsset: ScreenAssets.mascot,
                     title: 'まだ募集がありません',
                     message: '最初の募集を作成して、仲間を集めましょう。',
+                    actionLabel: '募集を作成',
+                    onAction: () async {
+                      final created = await Navigator.of(context).push<bool>(
+                        bounceFadeRoute(const CreateListingScreen()),
+                      );
+                      if (created == true) _reload();
+                    },
                   );
                 }
                 return ListView.separated(

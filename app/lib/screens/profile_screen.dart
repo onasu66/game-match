@@ -89,6 +89,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SnackBar(content: Text('保存しました')),
         );
       }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存に失敗しました: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -21,14 +21,31 @@ class SessionController extends ChangeNotifier {
       api.setToken(token);
       try {
         user = await api.me();
-      } catch (_) {
-        await prefs.remove('auth_token');
-        api.setToken(null);
-        user = null;
+        error = null;
+      } on ApiException catch (e) {
+        // Only drop the session on auth failure. Keep the token on network /
+        // server outages so a retry can restore without re-login.
+        if (e.statusCode == 401 || e.statusCode == 403) {
+          await prefs.remove('auth_token');
+          api.setToken(null);
+          user = null;
+          error = null;
+        } else {
+          error = e.message;
+        }
+      } catch (e) {
+        error = 'セッション復元に失敗しました: $e';
       }
     }
     bootstrapped = true;
     notifyListeners();
+  }
+
+  Future<void> retryBootstrap() async {
+    bootstrapped = false;
+    error = null;
+    notifyListeners();
+    await bootstrap();
   }
 
   Future<void> confirmAge(bool isOver18) async {
@@ -111,6 +128,7 @@ class SessionController extends ChangeNotifier {
     await prefs.remove('auth_token');
     api.setToken(null);
     user = null;
+    error = null;
     notifyListeners();
   }
 
