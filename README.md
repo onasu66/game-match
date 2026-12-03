@@ -81,10 +81,11 @@ npx wrangler secret put LIVEKIT_API_SECRET
 npm run cf:deploy
 ```
 
-アプリから使う例:
+アプリの API 既定値は本番 Worker（`https://game-match-api.0v09979.workers.dev`）です。ローカル API を使うときだけ上書きします:
 
 ```bash
-flutter run --dart-define=API_BASE=https://game-match-api.0v09979.workers.dev
+flutter run                                          # 本番 API
+flutter run --dart-define=API_BASE=http://127.0.0.1:8787   # ローカル
 ```
 
 ## API 起動（ローカル）
