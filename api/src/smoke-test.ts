@@ -122,6 +122,7 @@ async function main() {
     assert(typeof call.json.url === "string" && call.json.url.startsWith("wss://"), "missing LiveKit url");
     assert(typeof call.json.token === "string" && call.json.token.length > 20, "missing LiveKit token");
     assert(call.json.roomName === `listing-${listingId}`, "unexpected room name");
+    assert(call.json.listing?.game === "Valorant" || typeof call.json.listing?.game === "string", "call-token missing listing context");
     const payloadB64 = (call.json.token as string).split(".")[1];
     const payload = JSON.parse(
       Buffer.from(payloadB64.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"),
@@ -130,6 +131,27 @@ async function main() {
     assert(payload.video?.room === `listing-${listingId}`, "token room mismatch");
     assert(typeof payload.sub === "string" && payload.sub.length > 0, "token sub missing");
   }
+
+  // Host can mark listing as in_game; guests cannot.
+  const guestStatus = await req(`/listings/${listingId}/status`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${guestToken}` },
+    body: JSON.stringify({ status: "in_game" }),
+  });
+  assert(guestStatus.status === 403, `expected 403 guest status, got ${guestStatus.status}`);
+  const inGame = await req(`/listings/${listingId}/status`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${hostToken}` },
+    body: JSON.stringify({ status: "in_game" }),
+  });
+  assert(inGame.status === 200, `host in_game failed: ${JSON.stringify(inGame.json)}`);
+  assert(inGame.json.listing?.status === "in_game", "status not in_game");
+  const reopen = await req(`/listings/${listingId}/status`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${hostToken}` },
+    body: JSON.stringify({ status: "open" }),
+  });
+  assert(reopen.status === 200 && reopen.json.listing?.status === "open", "reopen failed");
 
   // Free tier: second open listing without points should be blocked (402)
   const second = await req("/listings", {

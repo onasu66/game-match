@@ -44,7 +44,12 @@ import type {
   RatingRow,
   UserRow,
 } from "./types.js";
-import { isValidReportReason, REPORT_REASONS } from "./types.js";
+import {
+  ACTIVE_LISTING_STATUSES,
+  isListingStatus,
+  isValidReportReason,
+  REPORT_REASONS,
+} from "./types.js";
 
 export type AppEnv = {
   Variables: {
@@ -602,18 +607,22 @@ export function createApp(options: CreateAppOptions) {
   app.get("/listings", async (c) => {
     const game = c.req.query("game");
     const db = c.get("db");
+    // open + in_game stay visible; closed drops off the board.
+    const placeholders = ACTIVE_LISTING_STATUSES.map(() => "?").join(", ");
     let rows: ListingRow[];
     if (game) {
       if (!isValidGame(game)) {
         throw new HTTPException(400, { message: "未知のタイトルです" });
       }
       rows = await db.all<ListingRow>(
-        `SELECT * FROM listings WHERE status = 'open' AND game = ? ORDER BY created_at DESC`,
+        `SELECT * FROM listings WHERE status IN (${placeholders}) AND game = ? ORDER BY created_at DESC`,
+        ...ACTIVE_LISTING_STATUSES,
         game,
       );
     } else {
       rows = await db.all<ListingRow>(
-        `SELECT * FROM listings WHERE status = 'open' ORDER BY created_at DESC`,
+        `SELECT * FROM listings WHERE status IN (${placeholders}) ORDER BY created_at DESC`,
+        ...ACTIVE_LISTING_STATUSES,
       );
     }
 
@@ -655,7 +664,7 @@ export function createApp(options: CreateAppOptions) {
     const premium = isPremiumActive(host.premium_until);
     const freeQuota = maxOpenListingsFor(premium);
     const openRow = await db.first<{ cnt: number }>(
-      `SELECT COUNT(*) as cnt FROM listings WHERE host_id = ? AND status = 'open'`,
+      `SELECT COUNT(*) as cnt FROM listings WHERE host_id = ? AND status IN ('open', 'in_game')`,
       hostId,
     );
     const openCount = Number(openRow?.cnt ?? 0);
@@ -729,6 +738,38 @@ export function createApp(options: CreateAppOptions) {
     return c.json({ listing: { ...detail, myRatings } });
   });
 
+  app.patch("/listings/:id/status", async (c) => {
+    const db = c.get("db");
+    const listingId = c.req.param("id");
+    const userId = c.get("userId");
+    const body = await c.req.json<{ status?: string }>();
+    const next = (body.status ?? "").trim();
+    if (!isListingStatus(next)) {
+      throw new HTTPException(400, {
+        message: "status は open / in_game / closed のいずれかです",
+      });
+    }
+    const listing = await db.first<ListingRow>(
+      "SELECT * FROM listings WHERE id = ?",
+      listingId,
+    );
+    if (!listing) {
+      throw new HTTPException(404, { message: "募集が見つかりません" });
+    }
+    if (listing.host_id !== userId) {
+      throw new HTTPException(403, {
+        message: "ステータス変更はホストのみできます",
+      });
+    }
+    await db.run(
+      "UPDATE listings SET status = ? WHERE id = ?",
+      next,
+      listingId,
+    );
+    const detail = await listingDetail(db, listingId);
+    return c.json({ listing: detail });
+  });
+
   app.post("/listings/:id/join", async (c) => {
     const db = c.get("db");
     const listingId = c.req.param("id");
@@ -737,7 +778,10 @@ export function createApp(options: CreateAppOptions) {
       "SELECT * FROM listings WHERE id = ?",
       listingId,
     );
-    if (!listing || listing.status !== "open") {
+    if (
+      !listing ||
+      !(ACTIVE_LISTING_STATUSES as readonly string[]).includes(listing.status)
+    ) {
       throw new HTTPException(404, { message: "募集が見つかりません" });
     }
     const existing = await db.first<{ user_id: string }>(
@@ -867,6 +911,17 @@ export function createApp(options: CreateAppOptions) {
         0,
         FREE_CALLS_PER_DAY - freeUsed - (usedFreeQuota ? 1 : 0),
       ),
+      // Room context for the call UI (no extra round-trip).
+      listing: {
+        id: listing.id,
+        game: listing.game,
+        rankNote: listing.rank_note,
+        description: listing.description,
+        status: listing.status,
+        hostId: listing.host_id,
+        slots: listing.slots,
+        voiceOptional: listing.voice_optional === 1,
+      },
     });
   });
 

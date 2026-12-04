@@ -203,6 +203,19 @@ class ApiClient {
     return Listing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
+  Future<Listing> updateListingStatus({
+    required String listingId,
+    required String status,
+  }) async {
+    final data = await _json(
+      'PATCH',
+      '/listings/$listingId/status',
+      auth: true,
+      body: {'status': status},
+    );
+    return Listing.fromJson(data['listing'] as Map<String, dynamic>);
+  }
+
   Future<({String toUserId, int score, bool updated})> rateMember({
     required String listingId,
     required String toUserId,
