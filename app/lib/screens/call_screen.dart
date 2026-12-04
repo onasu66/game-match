@@ -7,9 +7,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../app_theme.dart';
+import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
 import '../ui/call_controls.dart';
+import '../ui/game_context.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -19,10 +21,14 @@ class CallScreen extends StatefulWidget {
     super.key,
     required this.listingId,
     required this.gameTitle,
+    this.rankNote = '',
+    this.initialStatus = 'open',
   });
 
   final String listingId;
   final String gameTitle;
+  final String rankNote;
+  final String initialStatus;
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -38,11 +44,27 @@ class _CallScreenState extends State<CallScreen> {
   bool _togglingMic = false;
   bool _togglingSpeaker = false;
   List<RemoteParticipant> _remotes = const [];
+  String _rankNote = '';
+  String _status = 'open';
+  String? _roomName;
+  String? _hostId;
+  bool _statusBusy = false;
 
   @override
   void initState() {
     super.initState();
+    _rankNote = widget.rankNote;
+    _status = widget.initialStatus;
     unawaited(_connect());
+  }
+
+  void _applyListingContext(CallCredentials creds) {
+    final ctx = creds.listing;
+    _roomName = creds.roomName;
+    if (ctx == null) return;
+    _rankNote = ctx.rankNote.isNotEmpty ? ctx.rankNote : _rankNote;
+    _status = ctx.status;
+    _hostId = ctx.hostId;
   }
 
   @override
@@ -132,6 +154,7 @@ class _CallScreenState extends State<CallScreen> {
         _micEnabled = false;
         _speakerOn = true;
         _remotes = room.remoteParticipants.values.toList();
+        _applyListingContext(creds);
       });
       if (creds.usedFreeQuota) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -229,10 +252,32 @@ class _CallScreenState extends State<CallScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _setStatus(String status) async {
+    if (_statusBusy) return;
+    setState(() => _statusBusy = true);
+    try {
+      final listing = await context.read<SessionController>().api.updateListingStatus(
+            listingId: widget.listingId,
+            status: status,
+          );
+      if (mounted) setState(() => _status = listing.status);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _statusBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final localName =
-        context.watch<SessionController>().user?.displayName ?? '自分';
+    final session = context.watch<SessionController>();
+    final localName = session.user?.displayName ?? '自分';
+    final isHost =
+        session.user != null && _hostId != null && _hostId == session.user!.id;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -264,6 +309,13 @@ class _CallScreenState extends State<CallScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                CallGameContextBanner(
+                  gameTitle: widget.gameTitle,
+                  rankNote: _rankNote,
+                  status: _status,
+                  roomName: _roomName,
+                ),
+                const SizedBox(height: 8),
                 Text(
                   'マイクは任意です。ミュートのまま入れます。',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -290,6 +342,27 @@ class _CallScreenState extends State<CallScreen> {
                                     style: TextStyle(
                                       color: Theme.of(context).colorScheme.error,
                                     ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                                if (isHost) ...[
+                                  HostStatusActions(
+                                    listing: Listing(
+                                      id: widget.listingId,
+                                      hostId: _hostId!,
+                                      hostDisplayName: '',
+                                      game: widget.gameTitle,
+                                      rankNote: _rankNote,
+                                      slots: 0,
+                                      description: '',
+                                      voiceOptional: true,
+                                      status: _status,
+                                      createdAt: '',
+                                      memberCount: 0,
+                                      members: const [],
+                                    ),
+                                    busy: _statusBusy,
+                                    onSetStatus: _setStatus,
                                   ),
                                   const SizedBox(height: 8),
                                 ],

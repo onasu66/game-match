@@ -5,6 +5,7 @@ import '../app_theme.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/game_context.dart';
 import '../ui/page_transitions.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
@@ -194,12 +195,15 @@ class _ListingsScreenState extends State<ListingsScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (l.hostIsPremium)
+                            ListingStatusChip(status: l.status),
+                            if (l.hostIsPremium) ...[
+                              const SizedBox(width: 4),
                               Icon(
                                 Icons.workspace_premium,
                                 size: 20,
                                 color: AppColors.magenta,
                               ),
+                            ],
                             const Icon(Icons.chevron_right),
                           ],
                         ),
