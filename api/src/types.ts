@@ -32,6 +32,20 @@ export type PurchaseRow = {
   created_at: string;
 };
 
+/** Listing lifecycle: open (matching) → in_game (playing) → closed. */
+export const LISTING_STATUSES = ["open", "in_game", "closed"] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+export function isListingStatus(value: string): value is ListingStatus {
+  return (LISTING_STATUSES as readonly string[]).includes(value);
+}
+
+/** Statuses that still appear in the public list / allow join & call. */
+export const ACTIVE_LISTING_STATUSES: readonly ListingStatus[] = [
+  "open",
+  "in_game",
+];
+
 export type ListingRow = {
   id: string;
   host_id: string;

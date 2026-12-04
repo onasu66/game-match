@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/game_context.dart';
 import '../ui/page_transitions.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
@@ -21,6 +22,7 @@ class ListingDetailScreen extends StatefulWidget {
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   late Future<Listing> _future;
   bool _joining = false;
+  bool _statusBusy = false;
   String? _joinError;
 
   @override
@@ -74,9 +76,37 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         CallScreen(
           listingId: listing.id,
           gameTitle: listing.game,
+          rankNote: listing.rankNote,
+          initialStatus: listing.status,
         ),
       ),
     );
+  }
+
+  Future<void> _setStatus(Listing listing, String status) async {
+    setState(() => _statusBusy = true);
+    try {
+      final updated = await context
+          .read<SessionController>()
+          .api
+          .updateListingStatus(listingId: listing.id, status: status);
+      if (!mounted) return;
+      setState(() {
+        _future = Future.value(updated);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('ステータスを「${listingStatusLabelJa(status)}」に更新しました'),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _statusBusy = false);
+    }
   }
 
   Future<void> _rateMember(Listing listing, Member member) async {
@@ -303,9 +333,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            l.game,
-                            style: text.headlineSmall,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l.game,
+                                  style: text.headlineSmall,
+                                ),
+                              ),
+                              ListingStatusChip(status: l.status),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -408,13 +445,30 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   ),
                 ),
               ],
+              if (me != null && me.id == l.hostId) ...[
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: HostStatusActions(
+                    listing: l,
+                    busy: _statusBusy,
+                    onSetStatus: (status) => _setStatus(l, status),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                 child: !already
                     ? FilledButton(
-                        onPressed: _joining ? null : _join,
-                        child: Text(_joining ? '参加中…' : 'この募集に参加'),
+                        onPressed: _joining || l.status == 'closed'
+                            ? null
+                            : _join,
+                        child: Text(
+                          l.status == 'closed'
+                              ? '終了した募集です'
+                              : (_joining ? '参加中…' : 'この募集に参加'),
+                        ),
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -425,7 +479,9 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                           ),
                           const SizedBox(height: 12),
                           FilledButton.icon(
-                            onPressed: () => _openCall(l),
+                            onPressed: l.status == 'closed'
+                                ? null
+                                : () => _openCall(l),
                             icon: const Icon(Icons.headset_mic),
                             label: const Text('通話ルームに入る'),
                           ),
