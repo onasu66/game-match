@@ -12,6 +12,7 @@ import '../services/api_client.dart';
 import '../services/session.dart';
 import '../ui/call_chat.dart';
 import '../ui/call_controls.dart';
+import '../ui/call_members.dart';
 import '../ui/game_context.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
@@ -45,6 +46,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _togglingMic = false;
   bool _togglingSpeaker = false;
   List<RemoteParticipant> _remotes = const [];
+  final Set<String> _speakingIds = {};
   String _rankNote = '';
   String _status = 'open';
   String? _roomName;
@@ -117,6 +119,9 @@ class _CallScreenState extends State<CallScreen> {
       listener
         ..on<ParticipantConnectedEvent>((_) => _syncParticipants())
         ..on<ParticipantDisconnectedEvent>((_) => _syncParticipants())
+        ..on<TrackMutedEvent>((_) => _syncParticipants())
+        ..on<TrackUnmutedEvent>((_) => _syncParticipants())
+        ..on<ActiveSpeakersChangedEvent>(_onActiveSpeakers)
         ..on<DataReceivedEvent>(_onDataReceived)
         ..on<RoomDisconnectedEvent>((event) {
           if (!mounted) return;
@@ -193,6 +198,41 @@ class _CallScreenState extends State<CallScreen> {
     setState(() {
       _remotes = room.remoteParticipants.values.toList();
     });
+  }
+
+  void _onActiveSpeakers(ActiveSpeakersChangedEvent event) {
+    if (!mounted) return;
+    setState(() {
+      _speakingIds
+        ..clear()
+        ..addAll(event.speakers.map((p) => p.identity));
+    });
+  }
+
+  List<CallMemberInfo> _memberInfos(String localName, String? localId) {
+    final localIdentity = _room?.localParticipant?.identity ?? localId ?? 'local';
+    final localMic = _micEnabled;
+    final members = <CallMemberInfo>[
+      CallMemberInfo(
+        id: localIdentity,
+        name: localName,
+        isLocal: true,
+        micOn: localMic,
+        isSpeaking: _speakingIds.contains(localIdentity),
+        isHost: _hostId != null && localId == _hostId,
+      ),
+      ..._remotes.map(
+        (p) => CallMemberInfo(
+          id: p.identity,
+          name: p.name.isNotEmpty ? p.name : p.identity,
+          isLocal: false,
+          micOn: p.isMicrophoneEnabled(),
+          isSpeaking: _speakingIds.contains(p.identity) || p.isSpeaking,
+          isHost: _hostId != null && p.identity == _hostId,
+        ),
+      ),
+    ];
+    return members;
   }
 
   void _onDataReceived(DataReceivedEvent event) {
@@ -313,10 +353,12 @@ class _CallScreenState extends State<CallScreen> {
     } catch (_) {
       // Ignore — preference may be unsupported (e.g. Linux cloud).
     }
-    if (mounted) setState(() {
-      _speakerOn = next;
-      _togglingSpeaker = false;
-    });
+    if (mounted) {
+      setState(() {
+        _speakerOn = next;
+        _togglingSpeaker = false;
+      });
+    }
   }
 
   Future<void> _leave() async {
@@ -466,24 +508,11 @@ class _CallScreenState extends State<CallScreen> {
                                         Expanded(
                                           child: TabBarView(
                                             children: [
-                                              ListView(
-                                                children: [
-                                                  _ParticipantTile(
-                                                    name: localName,
-                                                    isLocal: true,
-                                                    micOn: _micEnabled,
-                                                  ),
-                                                  ..._remotes.map(
-                                                    (p) => _ParticipantTile(
-                                                      name: p.name.isNotEmpty
-                                                          ? p.name
-                                                          : p.identity,
-                                                      isLocal: false,
-                                                      micOn: p
-                                                          .isMicrophoneEnabled(),
-                                                    ),
-                                                  ),
-                                                ],
+                                              CallMemberList(
+                                                members: _memberInfos(
+                                                  localName,
+                                                  session.user?.id,
+                                                ),
                                               ),
                                               CallChatPanel(
                                                 messages: _chat,
@@ -515,34 +544,6 @@ class _CallScreenState extends State<CallScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ParticipantTile extends StatelessWidget {
-  const _ParticipantTile({
-    required this.name,
-    required this.isLocal,
-    required this.micOn,
-  });
-
-  final String name;
-  final bool isLocal;
-  final bool micOn;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: micOn ? scheme.tertiary : scheme.primaryContainer,
-        foregroundColor: micOn ? Colors.white : scheme.onPrimaryContainer,
-        child: Icon(micOn ? Icons.mic : Icons.mic_off),
-      ),
-      title: Text(name),
-      subtitle: Text(isLocal ? 'あなた' : 'リモート'),
-      trailing: Text(micOn ? 'ON' : 'ミュート'),
     );
   }
 }
