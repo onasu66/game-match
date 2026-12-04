@@ -54,7 +54,17 @@ curl -s https://<worker-host>/health
 curl -s https://<worker-host>/games
 # 参加済みユーザーの Bearer で:
 # curl -s -X POST https://<worker-host>/listings/<id>/call-token -H "Authorization: Bearer <jwt>"
+# ホストのみ・募集ステータス（open / in_game / closed）:
+# curl -s -X PATCH https://<worker-host>/listings/<id>/status \
+#   -H "Authorization: Bearer <jwt>" -H "Content-Type: application/json" \
+#   -d '{"status":"in_game"}'
 ```
+
+### 通話機能（status / call-token 文脈）メモ
+
+- `PATCH /listings/:id/status` と call-token の `listing` 文脈は **Worker 再デプロイのみ**（D1 migration 不要）
+- 破壊的変更ではない（既存クライアントは追加フィールドを無視可）
+- 本番へは手順確認後に `npx wrangler deploy`（このエージェントからは勝手に破壊的変更しない）
 
 Webhook エンドポイント（Stripe Dashboard で設定）:
 
