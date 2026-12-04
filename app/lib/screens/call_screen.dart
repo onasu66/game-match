@@ -6,9 +6,10 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../app_theme.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
-import '../app_theme.dart';
+import '../ui/call_controls.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -33,7 +34,9 @@ class _CallScreenState extends State<CallScreen> {
   String? _error;
   bool _connecting = true;
   bool _micEnabled = false;
+  bool _speakerOn = true;
   bool _togglingMic = false;
+  bool _togglingSpeaker = false;
   List<RemoteParticipant> _remotes = const [];
 
   @override
@@ -108,6 +111,13 @@ class _CallScreenState extends State<CallScreen> {
       // Join without enabling the mic (listen-only until user unmutes).
       await room.localParticipant?.setMicrophoneEnabled(false);
 
+      // Prefer speaker on mobile; no-op / warning on desktop Linux.
+      try {
+        await AudioManager.instance.setSpeakerOutputPreferred(true);
+      } catch (_) {
+        // Platform may not support speaker routing (e.g. Linux cloud).
+      }
+
       if (!mounted) {
         await listener.dispose();
         await room.disconnect();
@@ -120,6 +130,7 @@ class _CallScreenState extends State<CallScreen> {
         _listener = listener;
         _connecting = false;
         _micEnabled = false;
+        _speakerOn = true;
         _remotes = room.remoteParticipants.values.toList();
       });
       if (creds.usedFreeQuota) {
@@ -190,7 +201,30 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
+  Future<void> _toggleSpeaker() async {
+    if (_togglingSpeaker) return;
+    setState(() => _togglingSpeaker = true);
+    final next = !_speakerOn;
+    try {
+      // iOS/Android apply routing; other platforms no-op but UI still flips.
+      await AudioManager.instance.setSpeakerOutputPreferred(next);
+    } catch (_) {
+      // Ignore — preference may be unsupported (e.g. Linux cloud).
+    }
+    if (mounted) setState(() {
+      _speakerOn = next;
+      _togglingSpeaker = false;
+    });
+  }
+
   Future<void> _leave() async {
+    final ok = await confirmLeaveCall(context);
+    if (!ok || !mounted) return;
+    await _cleanup();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _leaveImmediate() async {
     await _cleanup();
     if (mounted) Navigator.of(context).pop();
   }
@@ -231,7 +265,7 @@ class _CallScreenState extends State<CallScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'マイクは任意です。ミュートのまま聞けます。',
+                  'マイクは任意です。ミュートのまま入れます。',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.magentaDeep,
@@ -245,7 +279,7 @@ class _CallScreenState extends State<CallScreen> {
                           ? _ErrorBody(
                               message: _error!,
                               onRetry: _connect,
-                              onClose: _leave,
+                              onClose: _leaveImmediate,
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,39 +320,14 @@ class _CallScreenState extends State<CallScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: FilledButton.tonalIcon(
-                                        onPressed:
-                                            _togglingMic ? null : _toggleMic,
-                                        icon: Icon(
-                                          _micEnabled
-                                              ? Icons.mic
-                                              : Icons.mic_off,
-                                        ),
-                                        label: Text(
-                                          _micEnabled ? 'ミュートする' : 'ミュート解除',
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .error,
-                                          foregroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .onError,
-                                        ),
-                                        onPressed: _leave,
-                                        icon: const Icon(Icons.call_end),
-                                        label: const Text('退室'),
-                                      ),
-                                    ),
-                                  ],
+                                CallControlsBar(
+                                  micEnabled: _micEnabled,
+                                  speakerOn: _speakerOn,
+                                  micBusy: _togglingMic,
+                                  speakerBusy: _togglingSpeaker,
+                                  onToggleMic: _toggleMic,
+                                  onToggleSpeaker: _toggleSpeaker,
+                                  onLeave: _leave,
                                 ),
                               ],
                             ),
