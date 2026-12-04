@@ -10,6 +10,7 @@ import '../app_theme.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
+import '../ui/call_chat.dart';
 import '../ui/call_controls.dart';
 import '../ui/game_context.dart';
 import '../ui/screen_assets.dart';
@@ -49,6 +50,7 @@ class _CallScreenState extends State<CallScreen> {
   String? _roomName;
   String? _hostId;
   bool _statusBusy = false;
+  final List<CallChatMessage> _chat = [];
 
   @override
   void initState() {
@@ -115,6 +117,7 @@ class _CallScreenState extends State<CallScreen> {
       listener
         ..on<ParticipantConnectedEvent>((_) => _syncParticipants())
         ..on<ParticipantDisconnectedEvent>((_) => _syncParticipants())
+        ..on<DataReceivedEvent>(_onDataReceived)
         ..on<RoomDisconnectedEvent>((event) {
           if (!mounted) return;
           setState(() {
@@ -190,6 +193,82 @@ class _CallScreenState extends State<CallScreen> {
     setState(() {
       _remotes = room.remoteParticipants.values.toList();
     });
+  }
+
+  void _onDataReceived(DataReceivedEvent event) {
+    if (!mounted) return;
+    final participant = event.participant;
+    final msg = CallChatCodec.decode(
+      event.data,
+      fallbackSenderId: participant?.identity,
+      fallbackSenderName: participant?.name,
+    );
+    if (msg == null) return;
+    setState(() => _chat.add(msg));
+  }
+
+  Future<void> _publishChatPayload(List<int> payload) async {
+    final local = _room?.localParticipant;
+    if (local == null) return;
+    await local.publishData(
+      payload,
+      reliable: true,
+      topic: kCallChatTopic,
+    );
+  }
+
+  Future<void> _sendChat(String text) async {
+    final user = context.read<SessionController>().user;
+    final senderId = user?.id ?? 'local';
+    final senderName = user?.displayName ?? '自分';
+    final payload = CallChatCodec.encodeChat(
+      text: text,
+      senderId: senderId,
+      senderName: senderName,
+    );
+    final localMsg = CallChatCodec.decode(
+      payload,
+      isLocal: true,
+    );
+    if (localMsg != null) {
+      setState(() => _chat.add(localMsg));
+    }
+    try {
+      await _publishChatPayload(payload);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('チャット送信に失敗: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendStamp(String stampId) async {
+    final user = context.read<SessionController>().user;
+    final senderId = user?.id ?? 'local';
+    final senderName = user?.displayName ?? '自分';
+    final payload = CallChatCodec.encodeStamp(
+      stampId: stampId,
+      senderId: senderId,
+      senderName: senderName,
+    );
+    final localMsg = CallChatCodec.decode(
+      payload,
+      isLocal: true,
+    );
+    if (localMsg != null) {
+      setState(() => _chat.add(localMsg));
+    }
+    try {
+      await _publishChatPayload(payload);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('スタンプ送信に失敗: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _toggleMic() async {
@@ -366,30 +445,56 @@ class _CallScreenState extends State<CallScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                 ],
-                                Text(
-                                  '参加者',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
                                 Expanded(
-                                  child: ListView(
-                                    children: [
-                                      _ParticipantTile(
-                                        name: localName,
-                                        isLocal: true,
-                                        micOn: _micEnabled,
-                                      ),
-                                      ..._remotes.map(
-                                        (p) => _ParticipantTile(
-                                          name: p.name.isNotEmpty
-                                              ? p.name
-                                              : p.identity,
-                                          isLocal: false,
-                                          micOn: p.isMicrophoneEnabled(),
+                                  child: DefaultTabController(
+                                    length: 2,
+                                    child: Column(
+                                      children: [
+                                        Material(
+                                          color: AppColors.white
+                                              .withValues(alpha: 0.9),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          child: const TabBar(
+                                            tabs: [
+                                              Tab(text: 'メンバー'),
+                                              Tab(text: 'チャット'),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 8),
+                                        Expanded(
+                                          child: TabBarView(
+                                            children: [
+                                              ListView(
+                                                children: [
+                                                  _ParticipantTile(
+                                                    name: localName,
+                                                    isLocal: true,
+                                                    micOn: _micEnabled,
+                                                  ),
+                                                  ..._remotes.map(
+                                                    (p) => _ParticipantTile(
+                                                      name: p.name.isNotEmpty
+                                                          ? p.name
+                                                          : p.identity,
+                                                      isLocal: false,
+                                                      micOn: p
+                                                          .isMicrophoneEnabled(),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              CallChatPanel(
+                                                messages: _chat,
+                                                onSendChat: _sendChat,
+                                                onSendStamp: _sendStamp,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
