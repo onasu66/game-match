@@ -10,6 +10,16 @@ app/**/Generated.xcconfig
 app/**/flutter_export_environment.sh
 app/**/*.iml
 app/.idea/
+ライブ配信アプリ/live_app/.dart_tool/
+ライブ配信アプリ/live_app/.flutter-plugins
+ライブ配信アプリ/live_app/.flutter-plugins-dependencies
+ライブ配信アプリ/live_app/.packages
+ライブ配信アプリ/live_app/build/
+ライブ配信アプリ/live_app/.pub-cache/
+ライブ配信アプリ/live_app/.pub/
+ライブ配信アプリ/live_app/**/Generated.xcconfig
+ライブ配信アプリ/live_app/**/flutter_export_environment.sh
+ライブ配信アプリ/live_app/**/*.iml
 *.iml
 
 # API

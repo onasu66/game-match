@@ -12,9 +12,19 @@ export function listingRoomName(listingId: string): string {
   return `listing-${listingId}`;
 }
 
+export function liveStreamRoomName(streamId: string): string {
+  return `live-${streamId}`;
+}
+
+export type LiveKitTokenGrants = {
+  canPublish?: boolean;
+  canSubscribe?: boolean;
+  canPublishData?: boolean;
+};
+
 /**
  * Mint a LiveKit AccessToken (HS256) for room join.
- * Grants publish + subscribe so mic can stay off until the user unmutes.
+ * Defaults allow publish + subscribe so mic/camera can stay off until unmuted.
  */
 export async function createLiveKitAccessToken(opts: {
   config: LiveKitConfig;
@@ -22,18 +32,22 @@ export async function createLiveKitAccessToken(opts: {
   name: string;
   roomName: string;
   ttlSeconds?: number;
+  grants?: LiveKitTokenGrants;
 }): Promise<string> {
   const ttl = opts.ttlSeconds ?? 60 * 60 * 6;
   const now = Math.floor(Date.now() / 1000);
+  const canPublish = opts.grants?.canPublish ?? true;
+  const canSubscribe = opts.grants?.canSubscribe ?? true;
+  const canPublishData = opts.grants?.canPublishData ?? true;
 
   return new SignJWT({
     name: opts.name,
     video: {
       roomJoin: true,
       room: opts.roomName,
-      canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
+      canPublish,
+      canSubscribe,
+      canPublishData,
     },
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })

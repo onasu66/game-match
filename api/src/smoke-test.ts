@@ -277,6 +277,89 @@ async function main() {
   });
   assert(reportDup.status === 409, `expected 409 duplicate report, got ${reportDup.status}`);
 
+  // Live streams (additive; LiveKit optional locally)
+  const liveListEmpty = await req("/live/streams", {
+    headers: { Authorization: `Bearer ${guestToken}` },
+  });
+  assert(liveListEmpty.status === 200, `live list failed: ${JSON.stringify(liveListEmpty.json)}`);
+  assert(Array.isArray(liveListEmpty.json.streams), "expected streams array");
+
+  const liveBadTitle = await req("/live/streams", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${hostToken}` },
+    body: JSON.stringify({ title: "   " }),
+  });
+  assert(liveBadTitle.status === 400, `expected 400 empty title, got ${liveBadTitle.status}`);
+
+  const liveCreate = await req("/live/streams", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${hostToken}` },
+    body: JSON.stringify({ title: "スモーク配信" }),
+  });
+  let liveStreamId: string | null = null;
+  if (liveCreate.status === 503) {
+    console.log("LiveKit secrets not set locally — live create returned 503 (expected without keys)");
+  } else {
+    assert(
+      liveCreate.status === 201,
+      `live create failed: ${JSON.stringify(liveCreate.json)}`,
+    );
+    liveStreamId = liveCreate.json.stream.id as string;
+    assert(liveCreate.json.role === "host", "expected host role");
+    assert(liveCreate.json.roomName === `live-${liveStreamId}`, "unexpected live room");
+    assert(typeof liveCreate.json.token === "string", "missing host token");
+
+    const liveList = await req("/live/streams", {
+      headers: { Authorization: `Bearer ${guestToken}` },
+    });
+    assert(
+      liveList.json.streams.some((s: { id: string }) => s.id === liveStreamId),
+      "created stream missing from list",
+    );
+
+    const viewer = await req(`/live/streams/${liveStreamId}/viewer-token`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${guestToken}` },
+    });
+    assert(viewer.status === 200, `viewer-token failed: ${JSON.stringify(viewer.json)}`);
+    assert(viewer.json.role === "viewer", "expected viewer role");
+    const viewerPayload = JSON.parse(
+      Buffer.from(
+        (viewer.json.token as string).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"),
+        "base64",
+      ).toString("utf8"),
+    );
+    assert(viewerPayload.video?.canPublish === false, "viewer must not publish A/V");
+    assert(viewerPayload.video?.canPublishData === true, "viewer needs data for chat");
+
+    const hostAsViewer = await req(`/live/streams/${liveStreamId}/viewer-token`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${hostToken}` },
+    });
+    assert(hostAsViewer.status === 400, `expected 400 host as viewer, got ${hostAsViewer.status}`);
+
+    const endDenied = await req(`/live/streams/${liveStreamId}/end`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${guestToken}` },
+    });
+    assert(endDenied.status === 403, `expected 403 non-host end, got ${endDenied.status}`);
+
+    const ended = await req(`/live/streams/${liveStreamId}/end`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${hostToken}` },
+    });
+    assert(ended.status === 200, `end failed: ${JSON.stringify(ended.json)}`);
+    assert(ended.json.stream?.status === "ended", "expected ended status");
+
+    const liveListAfter = await req("/live/streams", {
+      headers: { Authorization: `Bearer ${guestToken}` },
+    });
+    assert(
+      !liveListAfter.json.streams.some((s: { id: string }) => s.id === liveStreamId),
+      "ended stream should leave live list",
+    );
+  }
+
   console.log("SMOKE OK");
   console.log(
     JSON.stringify(
@@ -295,6 +378,8 @@ async function main() {
         },
         ratings: hostSummary.json.summary,
         reportId: report.json.report?.id ?? null,
+        liveStreamId,
+        liveCreateStatus: liveCreate.status,
       },
       null,
       2,

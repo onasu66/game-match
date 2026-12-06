@@ -14,8 +14,9 @@ Flutter（Android / iOS / Web）クライアントと、マッチ用 API（ロ�
 
 ```
 game-match/
-  app/     Flutter クライアント（LiveKit クライアント接続）
-  api/     マッチ API（Hono）+ LiveKit AccessToken 発行
+  app/                 Flutter マッチクライアント（LiveKit 音声）
+  api/                 マッチ / 配信 API（Hono）+ LiveKit AccessToken 発行
+  ライブ配信アプリ/    別アプリ（案内 README + live_app/ Flutter 配信クライアント）
 ```
 
 初期タイトル固定: Apex Legends / League of Legends / Overwatch / ストリートファイター / Valorant / Minecraft
@@ -64,6 +65,7 @@ LiveKit URL（既定）: `wss://tuuwa-pq36hupv.livekit.cloud`
 - 課金スキーマ: `npx wrangler d1 execute game-match-db --remote --file=./migrations/001_billing.sql`
 - 評価・通報スキーマ: `npx wrangler d1 execute game-match-db --remote --file=./migrations/002_ratings_reports.sql`
 - ポイントスキーマ: `npx wrangler d1 execute game-match-db --remote --file=./migrations/003_points.sql`
+- ライブ配信スキーマ: `npx wrangler d1 execute game-match-db --remote --file=./migrations/004_live_streams.sql`
 
 必要な Worker シークレット:
 
@@ -140,6 +142,11 @@ flutter run --dart-define=API_BASE=http://10.0.2.2:8787
 | GET | `/listings/:id` | 詳細＋参加者 |
 | POST | `/listings/:id/join` | 参加 |
 | POST | `/listings/:id/call-token` | LiveKit `url` + `token`（参加者のみ） |
+| GET | `/live/streams` | 配信中一覧 |
+| POST | `/live/streams` | 配信開始（ホスト token） |
+| GET | `/live/streams/:id` | 配信詳細 |
+| POST | `/live/streams/:id/viewer-token` | 視聴 token（A/V publish 不可） |
+| POST | `/live/streams/:id/end` | 配信終了（ホストのみ） |
 | POST | `/listings/:id/ratings` | 参加者を星1〜5で評価（upsert） |
 | POST | `/listings/:id/reports` | 参加者を通報（理由 + 任意コメント） |
 | GET | `/ratings/me` | 自分への評価サマリ |
