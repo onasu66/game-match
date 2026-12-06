@@ -6,9 +6,14 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../app_theme.dart';
+import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
-import '../app_theme.dart';
+import '../ui/call_chat.dart';
+import '../ui/call_controls.dart';
+import '../ui/call_members.dart';
+import '../ui/game_context.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -18,10 +23,14 @@ class CallScreen extends StatefulWidget {
     super.key,
     required this.listingId,
     required this.gameTitle,
+    this.rankNote = '',
+    this.initialStatus = 'open',
   });
 
   final String listingId;
   final String gameTitle;
+  final String rankNote;
+  final String initialStatus;
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -33,13 +42,33 @@ class _CallScreenState extends State<CallScreen> {
   String? _error;
   bool _connecting = true;
   bool _micEnabled = false;
+  bool _speakerOn = true;
   bool _togglingMic = false;
+  bool _togglingSpeaker = false;
   List<RemoteParticipant> _remotes = const [];
+  final Set<String> _speakingIds = {};
+  String _rankNote = '';
+  String _status = 'open';
+  String? _roomName;
+  String? _hostId;
+  bool _statusBusy = false;
+  final List<CallChatMessage> _chat = [];
 
   @override
   void initState() {
     super.initState();
+    _rankNote = widget.rankNote;
+    _status = widget.initialStatus;
     unawaited(_connect());
+  }
+
+  void _applyListingContext(CallCredentials creds) {
+    final ctx = creds.listing;
+    _roomName = creds.roomName;
+    if (ctx == null) return;
+    _rankNote = ctx.rankNote.isNotEmpty ? ctx.rankNote : _rankNote;
+    _status = ctx.status;
+    _hostId = ctx.hostId;
   }
 
   @override
@@ -90,6 +119,10 @@ class _CallScreenState extends State<CallScreen> {
       listener
         ..on<ParticipantConnectedEvent>((_) => _syncParticipants())
         ..on<ParticipantDisconnectedEvent>((_) => _syncParticipants())
+        ..on<TrackMutedEvent>((_) => _syncParticipants())
+        ..on<TrackUnmutedEvent>((_) => _syncParticipants())
+        ..on<ActiveSpeakersChangedEvent>(_onActiveSpeakers)
+        ..on<DataReceivedEvent>(_onDataReceived)
         ..on<RoomDisconnectedEvent>((event) {
           if (!mounted) return;
           setState(() {
@@ -108,6 +141,13 @@ class _CallScreenState extends State<CallScreen> {
       // Join without enabling the mic (listen-only until user unmutes).
       await room.localParticipant?.setMicrophoneEnabled(false);
 
+      // Prefer speaker on mobile; no-op / warning on desktop Linux.
+      try {
+        await AudioManager.instance.setSpeakerOutputPreferred(true);
+      } catch (_) {
+        // Platform may not support speaker routing (e.g. Linux cloud).
+      }
+
       if (!mounted) {
         await listener.dispose();
         await room.disconnect();
@@ -120,7 +160,9 @@ class _CallScreenState extends State<CallScreen> {
         _listener = listener;
         _connecting = false;
         _micEnabled = false;
+        _speakerOn = true;
         _remotes = room.remoteParticipants.values.toList();
+        _applyListingContext(creds);
       });
       if (creds.usedFreeQuota) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -158,6 +200,117 @@ class _CallScreenState extends State<CallScreen> {
     });
   }
 
+  void _onActiveSpeakers(ActiveSpeakersChangedEvent event) {
+    if (!mounted) return;
+    setState(() {
+      _speakingIds
+        ..clear()
+        ..addAll(event.speakers.map((p) => p.identity));
+    });
+  }
+
+  List<CallMemberInfo> _memberInfos(String localName, String? localId) {
+    final localIdentity = _room?.localParticipant?.identity ?? localId ?? 'local';
+    final localMic = _micEnabled;
+    final members = <CallMemberInfo>[
+      CallMemberInfo(
+        id: localIdentity,
+        name: localName,
+        isLocal: true,
+        micOn: localMic,
+        isSpeaking: _speakingIds.contains(localIdentity),
+        isHost: _hostId != null && localId == _hostId,
+      ),
+      ..._remotes.map(
+        (p) => CallMemberInfo(
+          id: p.identity,
+          name: p.name.isNotEmpty ? p.name : p.identity,
+          isLocal: false,
+          micOn: p.isMicrophoneEnabled(),
+          isSpeaking: _speakingIds.contains(p.identity) || p.isSpeaking,
+          isHost: _hostId != null && p.identity == _hostId,
+        ),
+      ),
+    ];
+    return members;
+  }
+
+  void _onDataReceived(DataReceivedEvent event) {
+    if (!mounted) return;
+    final participant = event.participant;
+    final msg = CallChatCodec.decode(
+      event.data,
+      fallbackSenderId: participant?.identity,
+      fallbackSenderName: participant?.name,
+    );
+    if (msg == null) return;
+    setState(() => _chat.add(msg));
+  }
+
+  Future<void> _publishChatPayload(List<int> payload) async {
+    final local = _room?.localParticipant;
+    if (local == null) return;
+    await local.publishData(
+      payload,
+      reliable: true,
+      topic: kCallChatTopic,
+    );
+  }
+
+  Future<void> _sendChat(String text) async {
+    final user = context.read<SessionController>().user;
+    final senderId = user?.id ?? 'local';
+    final senderName = user?.displayName ?? '自分';
+    final payload = CallChatCodec.encodeChat(
+      text: text,
+      senderId: senderId,
+      senderName: senderName,
+    );
+    final localMsg = CallChatCodec.decode(
+      payload,
+      isLocal: true,
+    );
+    if (localMsg != null) {
+      setState(() => _chat.add(localMsg));
+    }
+    try {
+      await _publishChatPayload(payload);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('チャット送信に失敗: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendStamp(String stampId) async {
+    final user = context.read<SessionController>().user;
+    final senderId = user?.id ?? 'local';
+    final senderName = user?.displayName ?? '自分';
+    final payload = CallChatCodec.encodeStamp(
+      stampId: stampId,
+      senderId: senderId,
+      senderName: senderName,
+    );
+    final localMsg = CallChatCodec.decode(
+      payload,
+      isLocal: true,
+    );
+    if (localMsg != null) {
+      setState(() => _chat.add(localMsg));
+    }
+    try {
+      await _publishChatPayload(payload);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('スタンプ送信に失敗: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _toggleMic() async {
     final participant = _room?.localParticipant;
     if (participant == null || _togglingMic) return;
@@ -190,15 +343,62 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
+  Future<void> _toggleSpeaker() async {
+    if (_togglingSpeaker) return;
+    setState(() => _togglingSpeaker = true);
+    final next = !_speakerOn;
+    try {
+      // iOS/Android apply routing; other platforms no-op but UI still flips.
+      await AudioManager.instance.setSpeakerOutputPreferred(next);
+    } catch (_) {
+      // Ignore — preference may be unsupported (e.g. Linux cloud).
+    }
+    if (mounted) {
+      setState(() {
+        _speakerOn = next;
+        _togglingSpeaker = false;
+      });
+    }
+  }
+
   Future<void> _leave() async {
+    final ok = await confirmLeaveCall(context);
+    if (!ok || !mounted) return;
     await _cleanup();
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _leaveImmediate() async {
+    await _cleanup();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _setStatus(String status) async {
+    if (_statusBusy) return;
+    setState(() => _statusBusy = true);
+    try {
+      final listing = await context.read<SessionController>().api.updateListingStatus(
+            listingId: widget.listingId,
+            status: status,
+          );
+      if (mounted) setState(() => _status = listing.status);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _statusBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final localName =
-        context.watch<SessionController>().user?.displayName ?? '自分';
+    final session = context.watch<SessionController>();
+    final localName = session.user?.displayName ?? '自分';
+    final isHost =
+        session.user != null && _hostId != null && _hostId == session.user!.id;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -230,8 +430,15 @@ class _CallScreenState extends State<CallScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                CallGameContextBanner(
+                  gameTitle: widget.gameTitle,
+                  rankNote: _rankNote,
+                  status: _status,
+                  roomName: _roomName,
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  'マイクは任意です。ミュートのまま聞けます。',
+                  'マイクは任意です。ミュートのまま入れます。',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.magentaDeep,
@@ -245,7 +452,7 @@ class _CallScreenState extends State<CallScreen> {
                           ? _ErrorBody(
                               message: _error!,
                               onRetry: _connect,
-                              onClose: _leave,
+                              onClose: _leaveImmediate,
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,66 +466,75 @@ class _CallScreenState extends State<CallScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                 ],
-                                Text(
-                                  '参加者',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
+                                if (isHost) ...[
+                                  HostStatusActions(
+                                    listing: Listing(
+                                      id: widget.listingId,
+                                      hostId: _hostId!,
+                                      hostDisplayName: '',
+                                      game: widget.gameTitle,
+                                      rankNote: _rankNote,
+                                      slots: 0,
+                                      description: '',
+                                      voiceOptional: true,
+                                      status: _status,
+                                      createdAt: '',
+                                      memberCount: 0,
+                                      members: const [],
+                                    ),
+                                    busy: _statusBusy,
+                                    onSetStatus: _setStatus,
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
                                 Expanded(
-                                  child: ListView(
-                                    children: [
-                                      _ParticipantTile(
-                                        name: localName,
-                                        isLocal: true,
-                                        micOn: _micEnabled,
-                                      ),
-                                      ..._remotes.map(
-                                        (p) => _ParticipantTile(
-                                          name: p.name.isNotEmpty
-                                              ? p.name
-                                              : p.identity,
-                                          isLocal: false,
-                                          micOn: p.isMicrophoneEnabled(),
+                                  child: DefaultTabController(
+                                    length: 2,
+                                    child: Column(
+                                      children: [
+                                        Material(
+                                          color: AppColors.white
+                                              .withValues(alpha: 0.9),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          child: const TabBar(
+                                            tabs: [
+                                              Tab(text: 'メンバー'),
+                                              Tab(text: 'チャット'),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 8),
+                                        Expanded(
+                                          child: TabBarView(
+                                            children: [
+                                              CallMemberList(
+                                                members: _memberInfos(
+                                                  localName,
+                                                  session.user?.id,
+                                                ),
+                                              ),
+                                              CallChatPanel(
+                                                messages: _chat,
+                                                onSendChat: _sendChat,
+                                                onSendStamp: _sendStamp,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: FilledButton.tonalIcon(
-                                        onPressed:
-                                            _togglingMic ? null : _toggleMic,
-                                        icon: Icon(
-                                          _micEnabled
-                                              ? Icons.mic
-                                              : Icons.mic_off,
-                                        ),
-                                        label: Text(
-                                          _micEnabled ? 'ミュートする' : 'ミュート解除',
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .error,
-                                          foregroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .onError,
-                                        ),
-                                        onPressed: _leave,
-                                        icon: const Icon(Icons.call_end),
-                                        label: const Text('退室'),
-                                      ),
-                                    ),
-                                  ],
+                                CallControlsBar(
+                                  micEnabled: _micEnabled,
+                                  speakerOn: _speakerOn,
+                                  micBusy: _togglingMic,
+                                  speakerBusy: _togglingSpeaker,
+                                  onToggleMic: _toggleMic,
+                                  onToggleSpeaker: _toggleSpeaker,
+                                  onLeave: _leave,
                                 ),
                               ],
                             ),
@@ -328,34 +544,6 @@ class _CallScreenState extends State<CallScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ParticipantTile extends StatelessWidget {
-  const _ParticipantTile({
-    required this.name,
-    required this.isLocal,
-    required this.micOn,
-  });
-
-  final String name;
-  final bool isLocal;
-  final bool micOn;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: micOn ? scheme.tertiary : scheme.primaryContainer,
-        foregroundColor: micOn ? Colors.white : scheme.onPrimaryContainer,
-        child: Icon(micOn ? Icons.mic : Icons.mic_off),
-      ),
-      title: Text(name),
-      subtitle: Text(isLocal ? 'あなた' : 'リモート'),
-      trailing: Text(micOn ? 'ON' : 'ミュート'),
     );
   }
 }

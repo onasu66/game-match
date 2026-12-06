@@ -337,6 +337,41 @@ class Listing {
   }
 }
 
+class CallListingContext {
+  CallListingContext({
+    required this.id,
+    required this.game,
+    required this.rankNote,
+    required this.description,
+    required this.status,
+    required this.hostId,
+    required this.slots,
+    required this.voiceOptional,
+  });
+
+  final String id;
+  final String game;
+  final String rankNote;
+  final String description;
+  final String status;
+  final String hostId;
+  final int slots;
+  final bool voiceOptional;
+
+  factory CallListingContext.fromJson(Map<String, dynamic> json) {
+    return CallListingContext(
+      id: json['id'] as String? ?? '',
+      game: json['game'] as String? ?? '',
+      rankNote: json['rankNote'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      status: json['status'] as String? ?? 'open',
+      hostId: json['hostId'] as String? ?? '',
+      slots: json['slots'] as int? ?? 0,
+      voiceOptional: json['voiceOptional'] as bool? ?? true,
+    );
+  }
+}
+
 class CallCredentials {
   CallCredentials({
     required this.url,
@@ -347,6 +382,7 @@ class CallCredentials {
     this.usedFreeQuota = false,
     this.pointsBalance,
     this.freeCallsRemainingToday,
+    this.listing,
   });
 
   final String url;
@@ -357,8 +393,10 @@ class CallCredentials {
   final bool usedFreeQuota;
   final int? pointsBalance;
   final int? freeCallsRemainingToday;
+  final CallListingContext? listing;
 
   factory CallCredentials.fromJson(Map<String, dynamic> json) {
+    final listingRaw = json['listing'];
     return CallCredentials(
       url: json['url'] as String,
       token: json['token'] as String,
@@ -368,6 +406,9 @@ class CallCredentials {
       usedFreeQuota: json['usedFreeQuota'] as bool? ?? false,
       pointsBalance: json['pointsBalance'] as int?,
       freeCallsRemainingToday: json['freeCallsRemainingToday'] as int?,
+      listing: listingRaw is Map<String, dynamic>
+          ? CallListingContext.fromJson(listingRaw)
+          : null,
     );
   }
 }
