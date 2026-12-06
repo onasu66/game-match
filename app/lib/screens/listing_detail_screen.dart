@@ -52,7 +52,13 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('参加しました')),
+          SnackBar(
+            content: const Text('参加しました。通話ルームに入れます。'),
+            action: SnackBarAction(
+              label: '通話へ',
+              onPressed: () => _openCall(listing),
+            ),
+          ),
         );
       }
     } on ApiException catch (e) {
@@ -273,7 +279,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             final msg = snap.error is ApiException
                 ? (snap.error as ApiException).message
                 : snap.error.toString();
-            return Center(child: Text(msg));
+            return ErrorRetryPanel(message: msg, onRetry: _reload);
           }
           final l = snap.data!;
           final already = me != null &&

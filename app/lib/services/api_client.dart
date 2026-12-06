@@ -41,27 +41,50 @@ class ApiClient {
     };
     late http.Response res;
     final uri = _uri(path, query);
-    switch (method) {
-      case 'GET':
-        res = await _client.get(uri, headers: headers);
-      case 'POST':
-        res = await _client.post(
-          uri,
-          headers: headers,
-          body: body == null ? null : jsonEncode(body),
-        );
-      case 'PATCH':
-        res = await _client.patch(
-          uri,
-          headers: headers,
-          body: body == null ? null : jsonEncode(body),
-        );
-      default:
-        throw ApiException('unsupported method $method');
+    try {
+      switch (method) {
+        case 'GET':
+          res = await _client.get(uri, headers: headers);
+        case 'POST':
+          res = await _client.post(
+            uri,
+            headers: headers,
+            body: body == null ? null : jsonEncode(body),
+          );
+        case 'PATCH':
+          res = await _client.patch(
+            uri,
+            headers: headers,
+            body: body == null ? null : jsonEncode(body),
+          );
+        default:
+          throw ApiException('unsupported method $method');
+      }
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('サーバーに接続できません（$baseUrl）: $e');
     }
-    final decoded = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
+
+    Map<String, dynamic> decoded;
+    try {
+      if (res.body.isEmpty) {
+        decoded = <String, dynamic>{};
+      } else {
+        final raw = jsonDecode(res.body);
+        if (raw is Map<String, dynamic>) {
+          decoded = raw;
+        } else {
+          throw const FormatException('expected JSON object');
+        }
+      }
+    } catch (_) {
+      throw ApiException(
+        '応答を読めませんでした (${res.statusCode})',
+        statusCode: res.statusCode,
+      );
+    }
+
     if (res.statusCode >= 400) {
       throw ApiException(
         (decoded['error'] as String?) ?? 'リクエストに失敗しました (${res.statusCode})',

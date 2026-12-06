@@ -52,6 +52,38 @@ class _GameMatchAppState extends State<GameMatchApp> {
                 body: Center(child: CircularProgressIndicator()),
               );
             }
+            // Token present but /auth/me failed (network/server): keep trying.
+            if (session.user == null &&
+                session.error != null &&
+                session.ageConfirmed) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          session.error!,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: session.retryBootstrap,
+                          child: const Text('再試行'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await session.logout();
+                          },
+                          child: const Text('ログイン画面へ'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
             if (!session.ageConfirmed && session.user == null) {
               return const AgeGateScreen();
             }
