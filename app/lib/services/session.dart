@@ -132,6 +132,11 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await logout();
+  }
+
   Future<void> _persistAuth(String token, User next) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);

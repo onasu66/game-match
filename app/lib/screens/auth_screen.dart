@@ -1,7 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_theme.dart';
+import '../config.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
@@ -17,7 +20,10 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+  late final TabController _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
 
   final _loginEmail = TextEditingController();
   final _loginPassword = TextEditingController();
@@ -27,6 +33,7 @@ class _AuthScreenState extends State<AuthScreen>
   final _regName = TextEditingController();
   DateTime? _birthDate;
   final Set<String> _favorites = {};
+  bool _acceptedTerms = false;
   bool _busy = false;
   String? _localError;
 
@@ -41,14 +48,28 @@ class _AuthScreenState extends State<AuthScreen>
     super.dispose();
   }
 
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.parse(url);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('リンクを開けませんでした')),
+      );
+    }
+  }
+
   Future<void> _pickBirthDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      locale: const Locale('ja'),
       initialDate: DateTime(now.year - 18, now.month, now.day),
       firstDate: DateTime(1950),
       lastDate: now,
       helpText: '生年月日（18歳以上）',
+      cancelText: 'キャンセル',
+      confirmText: '決定',
+      fieldLabelText: '生年月日',
     );
     if (picked != null) setState(() => _birthDate = picked);
   }
@@ -78,6 +99,10 @@ class _AuthScreenState extends State<AuthScreen>
       setState(() => _localError = '生年月日を選択してください');
       return;
     }
+    if (!_acceptedTerms) {
+      setState(() => _localError = '利用規約とプライバシーポリシーへの同意が必要です');
+      return;
+    }
     setState(() {
       _busy = true;
       _localError = null;
@@ -100,6 +125,7 @@ class _AuthScreenState extends State<AuthScreen>
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final isRegister = _tabs.index == 1;
     return Scaffold(
       body: Column(
         children: [
@@ -120,7 +146,7 @@ class _AuthScreenState extends State<AuthScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'ログインしてマッチを始めよう',
+                        isRegister ? 'アカウントを作ってマッチを始めよう' : 'ログインしてマッチを始めよう',
                         style: text.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: AppColors.magentaDeep,
@@ -224,7 +250,45 @@ class _AuthScreenState extends State<AuthScreen>
                           )
                           .toList(),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _acceptedTerms,
+                      onChanged: (v) =>
+                          setState(() => _acceptedTerms = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text.rich(
+                        TextSpan(
+                          style: text.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          children: [
+                            const TextSpan(text: '18歳以上であり、'),
+                            TextSpan(
+                              text: '利用規約',
+                              style: const TextStyle(
+                                color: AppColors.magentaDeep,
+                                decoration: TextDecoration.underline,
+                              ),
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () => _openExternal(kTermsUrl),
+                            ),
+                            const TextSpan(text: 'と'),
+                            TextSpan(
+                              text: 'プライバシーポリシー',
+                              style: const TextStyle(
+                                color: AppColors.magentaDeep,
+                                decoration: TextDecoration.underline,
+                              ),
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () => _openExternal(kPrivacyUrl),
+                            ),
+                            const TextSpan(text: 'に同意します'),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy ? null : _register,
                       child: Text(_busy ? '送信中…' : '登録する'),
