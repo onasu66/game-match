@@ -73,6 +73,10 @@ flutter_native_splash:
     color: "#176370"
     image: assets/branding/app-icon-1024.png
 
+# Pin below isiOSAppOnVision (needs Xcode 26.1+). livekit_client allows >=12.3.0 <14.0.0.
+dependency_overrides:
+  device_info_plus: 12.3.0
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
