@@ -1,4 +1,4 @@
-# ゲーム通話 — マッチ + LiveKit 通話
+# Game Duo — マッチ + LiveKit 通話
 
 Flutter（Android / iOS / Web）クライアントと、マッチ用 API（ローカル Node + SQLite / Cloudflare Worker + D1）です。募集参加後に LiveKit 音声ルームへ入れます（マイク任意）。
 

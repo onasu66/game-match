@@ -52,10 +52,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ゲーム通話'), findsOneWidget);
+    expect(find.text('Game Duo'), findsOneWidget);
     expect(find.text('18歳以上です'), findsOneWidget);
 
-    final theme = Theme.of(tester.element(find.text('ゲーム通話')));
+    final theme = Theme.of(tester.element(find.text('Game Duo')));
     expect(theme.textTheme.bodyLarge?.fontFamily, kAppFontFamily);
     expect(theme.textTheme.headlineLarge?.fontFamily, kAppFontFamily);
 

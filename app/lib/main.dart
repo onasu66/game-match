@@ -42,7 +42,7 @@ class _GameMatchAppState extends State<GameMatchApp> {
     return ChangeNotifierProvider.value(
       value: _session,
       child: MaterialApp(
-        title: 'ゲーム通話',
+        title: 'Game Duo',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         home: Consumer<SessionController>(

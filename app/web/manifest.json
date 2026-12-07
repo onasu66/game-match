@@ -1,6 +1,6 @@
 {
-    "name": "game_match_app",
-    "short_name": "game_match_app",
+    "name": "Game Duo",
+    "short_name": "Game Duo",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

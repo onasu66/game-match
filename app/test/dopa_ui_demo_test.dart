@@ -146,7 +146,7 @@ void main() {
       session: _session(ageOk: false),
       home: const AgeGateScreen(),
     );
-    expect(find.text('ゲーム通話'), findsWidgets);
+    expect(find.text('Game Duo'), findsWidgets);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/dopa_age_gate.png'),
@@ -159,7 +159,7 @@ void main() {
       session: _session(),
       home: const AuthScreen(),
     );
-    expect(find.text('ゲーム通話'), findsWidgets);
+    expect(find.text('Game Duo'), findsWidgets);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/dopa_auth.png'),
@@ -173,7 +173,7 @@ void main() {
       home: const ListingsScreen(),
     );
     await tester.pumpAndSettle();
-    expect(find.text('ゲーム通話'), findsWidgets);
+    expect(find.text('Game Duo'), findsWidgets);
     expect(find.text('まだ募集がありません'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
@@ -216,7 +216,7 @@ void main() {
       home: const CallScreen(listingId: 'l1', gameTitle: 'Valorant'),
     );
     await tester.pumpAndSettle();
-    expect(find.text('ゲーム通話'), findsWidgets);
+    expect(find.text('Game Duo'), findsWidgets);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/dopa_call.png'),

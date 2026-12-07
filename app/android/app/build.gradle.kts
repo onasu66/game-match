@@ -16,7 +16,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.gamematch.game_match_app"
+    namespace = "com.gameduo.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -30,8 +30,8 @@ android {
     }
 
     defaultConfig {
-        // Provisional Play applicationId. Change before first store upload if needed.
-        applicationId = "com.gamematch.game_match_app"
+        // Play applicationId (Game Duo).
+        applicationId = "com.gameduo.app"
         // livekit_client / flutter_webrtc need API 21+
         minSdk = maxOf(flutter.minSdkVersion, 21)
         targetSdk = flutter.targetSdkVersion
