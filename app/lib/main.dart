@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'app_theme.dart';
@@ -45,6 +46,13 @@ class _GameMatchAppState extends State<GameMatchApp> {
         title: 'Game Duo',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        locale: const Locale('ja'),
+        supportedLocales: const [Locale('ja'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: Consumer<SessionController>(
           builder: (context, session, _) {
             if (!session.bootstrapped) {

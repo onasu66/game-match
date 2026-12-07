@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { readBillingConfigFromEnv } from "./billing.js";
 import { openLocalDb } from "./local-db.js";
+import { readSupportEmail } from "./legal.js";
 import { readLiveKitConfigFromEnv } from "./livekit.js";
 
 const db = openLocalDb();
@@ -24,6 +25,7 @@ const app = createApp({
       ALLOW_MOCK_PURCHASE: process.env.ALLOW_MOCK_PURCHASE,
       BILLING_PUBLIC_BASE: publicBase,
     }),
+  getSupportEmail: () => readSupportEmail(process.env),
 });
 
 serve({ fetch: app.fetch, port }, (info) => {

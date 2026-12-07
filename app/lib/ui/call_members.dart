@@ -26,10 +26,12 @@ class CallMemberList extends StatelessWidget {
     super.key,
     required this.members,
     this.speakingHint = true,
+    this.onBlock,
   });
 
   final List<CallMemberInfo> members;
   final bool speakingHint;
+  final ValueChanged<CallMemberInfo>? onBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +68,12 @@ class CallMemberList extends StatelessWidget {
           child: ListView.separated(
             itemCount: members.length,
             separatorBuilder: (context, index) => const SizedBox(height: 6),
-            itemBuilder: (context, i) => CallMemberTile(member: members[i]),
+            itemBuilder: (context, i) => CallMemberTile(
+              member: members[i],
+              onBlock: onBlock == null || members[i].isLocal
+                  ? null
+                  : () => onBlock!(members[i]),
+            ),
           ),
         ),
       ],
@@ -75,9 +82,10 @@ class CallMemberList extends StatelessWidget {
 }
 
 class CallMemberTile extends StatelessWidget {
-  const CallMemberTile({super.key, required this.member});
+  const CallMemberTile({super.key, required this.member, this.onBlock});
 
   final CallMemberInfo member;
+  final VoidCallback? onBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +151,18 @@ class CallMemberTile extends StatelessWidget {
               Icons.record_voice_over,
               color: AppColors.magenta,
               key: Key('call_member_speaking_icon'),
+            ),
+          if (onBlock != null)
+            PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'block') onBlock!();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text('ブロック'),
+                ),
+              ],
             ),
         ],
       ),

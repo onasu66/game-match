@@ -87,7 +87,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('通話ルームに入る'), findsOneWidget);
-    expect(find.textContaining('評価・通報'), findsOneWidget);
+    expect(find.textContaining('評価・通報・ブロック'), findsOneWidget);
     expect(find.textContaining('あなたの評価: 4'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),

@@ -81,6 +81,12 @@ class _FakeApi extends ApiClient {
     await Future<void>.value();
     return RatingSummary(count: 0);
   }
+
+  @override
+  Future<List<BlockedUser>> listBlocks() async {
+    await Future<void>.value();
+    return const [];
+  }
 }
 
 void main() {
@@ -125,7 +131,7 @@ void main() {
     expect(find.textContaining('ポイント 100 ·'), findsOneWidget);
     expect(find.textContaining('ポイント 500 ·'), findsOneWidget);
     expect(find.textContaining('ポイント 1000 ·'), findsOneWidget);
-    expect(find.text('モック'), findsWidgets);
+    expect(find.text('開発用付与'), findsWidgets);
     expect(find.text('追加募集'), findsOneWidget);
     expect(find.text('ポイント購入'), findsOneWidget);
   });
