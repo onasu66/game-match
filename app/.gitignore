@@ -43,4 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-app/test/failures/
+
+# Flutter golden failure dumps
+/test/failures/
