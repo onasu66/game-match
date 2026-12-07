@@ -1,4 +1,4 @@
-package com.gamematch.game_match_app
+package com.gameduo.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -415,7 +415,7 @@ class BrandWordmark extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = Theme.of(context).textTheme.headlineLarge;
     return Text(
-      'ゲーム通話',
+      'Game Duo',
       textAlign: align,
       style: (style ?? base)?.copyWith(
         fontWeight: FontWeight.w900,

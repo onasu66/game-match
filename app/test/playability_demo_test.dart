@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('playability age gate golden', (tester) async {
     await _pump(tester, session: _ageGate(), home: const AgeGateScreen());
-    expect(find.text('ゲーム通話'), findsWidgets);
+    expect(find.text('Game Duo'), findsWidgets);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/playability_age_gate.png'),

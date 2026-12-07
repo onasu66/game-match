@@ -6,7 +6,7 @@ export const HARD_MAX_OPEN_LISTINGS = 10;
 export const PREMIUM_DURATION_DAYS = 30;
 /** JPY — legacy premium Checkout when STRIPE_PRICE_ID is unset. */
 export const PREMIUM_PRICE_JPY = 480;
-export const PREMIUM_PRODUCT_NAME = "ゲーム通話 プレミアム（30日）";
+export const PREMIUM_PRODUCT_NAME = "Game Duo プレミアム（30日）";
 
 /** Extra open listing beyond free/premium quota. */
 export const POINTS_COST_EXTRA_LISTING = 50;
