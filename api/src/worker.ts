@@ -1,6 +1,7 @@
 import { createApp } from "./app.js";
 import { readBillingConfigFromEnv } from "./billing.js";
 import { wrapD1 } from "./d1-db.js";
+import { readSupportEmail } from "./legal.js";
 import { readLiveKitConfigFromEnv } from "./livekit.js";
 
 type Env = {
@@ -24,6 +25,7 @@ type Env = {
   BILLING_CANCEL_URL?: string;
   ALLOW_MOCK_PURCHASE?: string;
   BILLING_PUBLIC_BASE?: string;
+  SUPPORT_EMAIL?: string;
 };
 
 const app = createApp({
@@ -38,6 +40,7 @@ const app = createApp({
         (c as { env: Env }).env.BILLING_PUBLIC_BASE ||
         "https://game-match-api.0v09979.workers.dev",
     }),
+  getSupportEmail: (c) => readSupportEmail((c as { env: Env }).env),
 });
 
 export default app;

@@ -36,6 +36,12 @@ import {
   listingRoomName,
   type LiveKitConfig,
 } from "./livekit.js";
+import {
+  DEFAULT_SUPPORT_EMAIL,
+  privacyHtml,
+  supportHtml,
+  termsHtml,
+} from "./legal.js";
 import type {
   ListingRow,
   MatchDb,
@@ -58,6 +64,7 @@ export type AppEnv = {
     jwtSecret: string;
     livekit: LiveKitConfig | null;
     billing: BillingConfig;
+    supportEmail: string;
   };
 };
 
@@ -66,6 +73,7 @@ export type CreateAppOptions = {
   getJwtSecret: (c: { env?: unknown }) => string;
   getLiveKitConfig: (c: { env?: unknown }) => LiveKitConfig | null;
   getBillingConfig: (c: { env?: unknown }) => BillingConfig;
+  getSupportEmail?: (c: { env?: unknown }) => string;
 };
 
 function parseBearer(header: string | undefined): string | null {
@@ -165,6 +173,71 @@ async function assertListingMember(
       message: "この募集の参加者のみ操作できます",
     });
   }
+}
+
+async function isBlockedEitherWay(
+  db: MatchDb,
+  userA: string,
+  userB: string,
+): Promise<boolean> {
+  if (userA === userB) return false;
+  const row = await db.first<{ x: number }>(
+    `SELECT 1 as x FROM blocks
+     WHERE (blocker_id = ? AND blocked_id = ?)
+        OR (blocker_id = ? AND blocked_id = ?)
+     LIMIT 1`,
+    userA,
+    userB,
+    userB,
+    userA,
+  );
+  return !!row;
+}
+
+/** Soft-delete / anonymize the authenticated user. Keeps FK rows for audit. */
+async function deleteAccountForUser(db: MatchDb, userId: string) {
+  const user = await db.first<UserRow>("SELECT * FROM users WHERE id = ?", userId);
+  if (!user) {
+    throw new HTTPException(404, { message: "ユーザーが見つかりません" });
+  }
+  if (user.deleted_at) {
+    return { alreadyDeleted: true as const };
+  }
+  const deletedAt = new Date().toISOString();
+  const anonEmail = `deleted_${userId.replace(/-/g, "")}@deleted.invalid`;
+  const unusableHash = hashPassword(`deleted:${userId}:${deletedAt}:${uuidv4()}`);
+
+  await db.run(
+    `UPDATE listings SET status = 'closed'
+     WHERE host_id = ? AND status IN ('open', 'in_game')`,
+    userId,
+  );
+  await db.run(
+    `DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?`,
+    userId,
+    userId,
+  );
+  await db.run(
+    `UPDATE users SET
+       email = ?,
+       password_hash = ?,
+       display_name = ?,
+       birth_date = ?,
+       favorite_games = ?,
+       premium_until = NULL,
+       stripe_customer_id = NULL,
+       points_balance = 0,
+       deleted_at = ?
+     WHERE id = ?`,
+    anonEmail,
+    unusableHash,
+    "削除済みユーザー",
+    "1970-01-01",
+    "[]",
+    deletedAt,
+    userId,
+  );
+  return { alreadyDeleted: false as const, deletedAt };
 }
 
 async function applyPointDelta(opts: {
@@ -398,7 +471,7 @@ export function createApp(options: CreateAppOptions) {
     cors({
       origin: "*",
       allowHeaders: ["Content-Type", "Authorization"],
-      allowMethods: ["GET", "POST", "PATCH", "OPTIONS"],
+      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
 
@@ -407,12 +480,22 @@ export function createApp(options: CreateAppOptions) {
     c.set("jwtSecret", options.getJwtSecret(c as never));
     c.set("livekit", options.getLiveKitConfig(c as never));
     c.set("billing", options.getBillingConfig(c as never));
+    c.set(
+      "supportEmail",
+      options.getSupportEmail
+        ? options.getSupportEmail(c as never)
+        : DEFAULT_SUPPORT_EMAIL,
+    );
     await next();
   });
 
   app.get("/health", (c) => c.json({ ok: true, service: "game-match-api" }));
 
   app.get("/games", (c) => c.json({ games: GAMES }));
+
+  app.get("/privacy", (c) => c.html(privacyHtml(c.get("supportEmail"))));
+  app.get("/terms", (c) => c.html(termsHtml(c.get("supportEmail"))));
+  app.get("/support", (c) => c.html(supportHtml(c.get("supportEmail"))));
 
   app.post("/auth/register", async (c) => {
     const body = await c.req.json<{
@@ -485,7 +568,11 @@ export function createApp(options: CreateAppOptions) {
       "SELECT * FROM users WHERE email = ?",
       email,
     );
-    if (!user || !verifyPassword(password, user.password_hash)) {
+    if (
+      !user ||
+      user.deleted_at ||
+      !verifyPassword(password, user.password_hash)
+    ) {
       throw new HTTPException(401, { message: "メールまたはパスワードが違います" });
     }
     const token = await signToken(user.id, c.get("jwtSecret"));
@@ -493,6 +580,10 @@ export function createApp(options: CreateAppOptions) {
   });
 
   app.use("/auth/me", async (c, next) => {
+    await authenticate(c);
+    await next();
+  });
+  app.use("/auth/account", async (c, next) => {
     await authenticate(c);
     await next();
   });
@@ -505,6 +596,14 @@ export function createApp(options: CreateAppOptions) {
     await next();
   });
   app.use("/listings/*", async (c, next) => {
+    await authenticate(c);
+    await next();
+  });
+  app.use("/blocks", async (c, next) => {
+    await authenticate(c);
+    await next();
+  });
+  app.use("/blocks/*", async (c, next) => {
     await authenticate(c);
     await next();
   });
@@ -539,7 +638,15 @@ export function createApp(options: CreateAppOptions) {
 
   async function authenticate(c: {
     req: { header: (name: string) => string | undefined };
-    get: (key: "db" | "jwtSecret" | "userId" | "livekit" | "billing") => unknown;
+    get: (
+      key:
+        | "db"
+        | "jwtSecret"
+        | "userId"
+        | "livekit"
+        | "billing"
+        | "supportEmail",
+    ) => unknown;
     set: (key: "userId", value: string) => void;
   }) {
     const token = parseBearer(c.req.header("Authorization"));
@@ -547,10 +654,12 @@ export function createApp(options: CreateAppOptions) {
     const userId = await verifyToken(token, c.get("jwtSecret") as string);
     if (!userId) throw new HTTPException(401, { message: "トークンが無効です" });
     const user = await (c.get("db") as MatchDb).first<UserRow>(
-      "SELECT id, birth_date FROM users WHERE id = ?",
+      "SELECT id, birth_date, deleted_at FROM users WHERE id = ?",
       userId,
     );
-    if (!user) throw new HTTPException(401, { message: "ユーザーが見つかりません" });
+    if (!user || user.deleted_at) {
+      throw new HTTPException(401, { message: "ユーザーが見つかりません" });
+    }
     if (!isAtLeast18(user.birth_date)) {
       throw new HTTPException(403, {
         message: "年齢確認済みのユーザーのみ利用できます",
@@ -565,6 +674,83 @@ export function createApp(options: CreateAppOptions) {
       c.get("userId"),
     );
     return c.json({ user: publicUser(user!) });
+  });
+
+  /** Soft-delete own account (Apple 5.1.1(v) / Play account deletion). */
+  app.delete("/auth/account", async (c) => {
+    const result = await deleteAccountForUser(c.get("db"), c.get("userId"));
+    return c.json({
+      ok: true,
+      alreadyDeleted: result.alreadyDeleted,
+      deletedAt: result.alreadyDeleted ? null : result.deletedAt,
+    });
+  });
+
+  app.get("/blocks", async (c) => {
+    const db = c.get("db");
+    const userId = c.get("userId");
+    const rows = await db.all<
+      { blocked_id: string; created_at: string; display_name: string }
+    >(
+      `SELECT b.blocked_id, b.created_at, u.display_name
+       FROM blocks b
+       JOIN users u ON u.id = b.blocked_id
+       WHERE b.blocker_id = ?
+       ORDER BY b.created_at DESC`,
+      userId,
+    );
+    return c.json({
+      blocks: rows.map((r) => ({
+        userId: r.blocked_id,
+        displayName: r.display_name,
+        createdAt: r.created_at,
+      })),
+    });
+  });
+
+  app.post("/blocks", async (c) => {
+    const body = await c.req.json<{ userId?: string }>();
+    const targetId = body.userId?.trim() ?? "";
+    if (!targetId) {
+      throw new HTTPException(400, { message: "userId が必要です" });
+    }
+    const userId = c.get("userId");
+    if (targetId === userId) {
+      throw new HTTPException(400, { message: "自分自身はブロックできません" });
+    }
+    const db = c.get("db");
+    const target = await db.first<UserRow>(
+      "SELECT id, deleted_at FROM users WHERE id = ?",
+      targetId,
+    );
+    if (!target || target.deleted_at) {
+      throw new HTTPException(404, { message: "ユーザーが見つかりません" });
+    }
+    const existing = await db.first<{ blocker_id: string }>(
+      "SELECT blocker_id FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
+      userId,
+      targetId,
+    );
+    if (!existing) {
+      await db.run(
+        `INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)`,
+        userId,
+        targetId,
+        new Date().toISOString(),
+      );
+    }
+    return c.json({ ok: true, userId: targetId });
+  });
+
+  app.delete("/blocks/:userId", async (c) => {
+    const targetId = c.req.param("userId");
+    const userId = c.get("userId");
+    await c.get("db").run(
+      "DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
+      userId,
+      targetId,
+    );
+    return c.json({ ok: true, userId: targetId });
   });
 
   app.patch("/profile", async (c) => {
@@ -607,22 +793,39 @@ export function createApp(options: CreateAppOptions) {
   app.get("/listings", async (c) => {
     const game = c.req.query("game");
     const db = c.get("db");
+    const viewerId = c.get("userId");
     // open + in_game stay visible; closed drops off the board.
+    // Hide hosts blocked either direction with the viewer.
     const placeholders = ACTIVE_LISTING_STATUSES.map(() => "?").join(", ");
+    const blockFilter = `AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE (b.blocker_id = ? AND b.blocked_id = listings.host_id)
+         OR (b.blocker_id = listings.host_id AND b.blocked_id = ?)
+    )`;
     let rows: ListingRow[];
     if (game) {
       if (!isValidGame(game)) {
         throw new HTTPException(400, { message: "未知のタイトルです" });
       }
       rows = await db.all<ListingRow>(
-        `SELECT * FROM listings WHERE status IN (${placeholders}) AND game = ? ORDER BY created_at DESC`,
+        `SELECT * FROM listings
+         WHERE status IN (${placeholders}) AND game = ?
+         ${blockFilter}
+         ORDER BY created_at DESC`,
         ...ACTIVE_LISTING_STATUSES,
         game,
+        viewerId,
+        viewerId,
       );
     } else {
       rows = await db.all<ListingRow>(
-        `SELECT * FROM listings WHERE status IN (${placeholders}) ORDER BY created_at DESC`,
+        `SELECT * FROM listings
+         WHERE status IN (${placeholders})
+         ${blockFilter}
+         ORDER BY created_at DESC`,
         ...ACTIVE_LISTING_STATUSES,
+        viewerId,
+        viewerId,
       );
     }
 
@@ -792,6 +995,11 @@ export function createApp(options: CreateAppOptions) {
     if (existing) {
       const detail = await listingDetail(db, listingId);
       return c.json({ listing: detail, alreadyJoined: true });
+    }
+    if (await isBlockedEitherWay(db, userId, listing.host_id)) {
+      throw new HTTPException(403, {
+        message: "この募集には参加できません（ブロック中）",
+      });
     }
     const countRow = await db.first<{ cnt: number }>(
       "SELECT COUNT(*) as cnt FROM memberships WHERE listing_id = ?",

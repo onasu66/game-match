@@ -9,6 +9,13 @@ export type UserRow = {
   premium_until?: string | null;
   stripe_customer_id?: string | null;
   points_balance?: number | null;
+  deleted_at?: string | null;
+};
+
+export type BlockRow = {
+  blocker_id: string;
+  blocked_id: string;
+  created_at: string;
 };
 
 export type PointLedgerRow = {

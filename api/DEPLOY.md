@@ -37,14 +37,20 @@ npx wrangler d1 execute game-match-db --remote --file=./migrations/002_ratings_r
 # 3c3) ポイント残高・台帳（既存 D1 向け。新規は schema.sql に含まれる）
 npx wrangler d1 execute game-match-db --remote --file=./migrations/003_points.sql
 
+# 3c4) ブロック + アカウント削除用 deleted_at（既存 D1 向け。新規は schema.sql に含まれる）
+npx wrangler d1 execute game-match-db --remote --file=./migrations/004_blocks_account.sql
+
 # 3d) Stripe（Web Checkout。値をログに出さない）
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
 # 任意: 固定 Price を使う場合
 # npx wrangler secret put STRIPE_PRICE_ID
-# 本番ではモック購入を切る
-npx wrangler secret put ALLOW_MOCK_PURCHASE
-# → 値に 0 を入力
+# 本番モック購入: wrangler.toml [vars] ALLOW_MOCK_PURCHASE = "0" をデプロイに含める。
+# 以前 secret で ALLOW_MOCK_PURCHASE を入れている場合は値を 0 に更新するか削除する
+#   npx wrangler secret put ALLOW_MOCK_PURCHASE   # → 0
+# 運営メール（仮値は support@example.invalid）。確定後:
+#   wrangler.toml の SUPPORT_EMAIL を更新して再デプロイ、または
+#   npx wrangler secret put SUPPORT_EMAIL
 
 # 4) デプロイ
 npx wrangler deploy

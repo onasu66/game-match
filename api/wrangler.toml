@@ -24,4 +24,11 @@ database_id = "1dcafdc4-076c-48d6-af29-ddd70c955639"
 #   npx wrangler secret put STRIPE_PRICE_ID
 #   npx wrangler secret put BILLING_SUCCESS_URL
 #   npx wrangler secret put BILLING_CANCEL_URL
-#   npx wrangler secret put ALLOW_MOCK_PURCHASE   # "0" to disable mock in prod
+# Production mock purchase MUST stay off. Prefer [vars] below; if a secret
+# ALLOW_MOCK_PURCHASE was set earlier, update it to "0" or delete the secret.
+#   npx wrangler secret put ALLOW_MOCK_PURCHASE   # value: 0
+
+[vars]
+ALLOW_MOCK_PURCHASE = "0"
+# Placeholder until a real ops inbox is confirmed; swap via wrangler.toml or secret.
+SUPPORT_EMAIL = "support@example.invalid"

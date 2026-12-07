@@ -91,7 +91,12 @@ async function main() {
   const detail = await req(`/listings/${listingId}`, {
     headers: { Authorization: `Bearer ${guestToken}` },
   });
-  assert(detail.json.listing.members.some((m: { displayName: string }) => m.displayName === "GuestPlayer"));
+  assert(
+    detail.json.listing.members.some(
+      (m: { displayName: string }) => m.displayName === "GuestPlayer",
+    ),
+    "guest missing from listing detail",
+  );
 
   // Non-member cannot get call token
   const outsiderReg = await req("/auth/register", {
@@ -299,6 +304,82 @@ async function main() {
   });
   assert(reportDup.status === 409, `expected 409 duplicate report, got ${reportDup.status}`);
 
+  // Legal static pages
+  for (const path of ["/privacy", "/terms", "/support"] as const) {
+    const page = await fetch(`${BASE}${path}`);
+    assert(page.status === 200, `${path} expected 200, got ${page.status}`);
+    const html = await page.text();
+    assert(html.includes("Game Duo"), `${path} missing brand`);
+    assert(html.includes("support@") || html.includes("@"), `${path} missing contact`);
+  }
+
+  // Blocks: guest blocks host → host listing hidden; host cannot be re-joined after leave isn't needed —
+  // outsider blocked from joining host listing after host blocks outsider.
+  const blockOut = await req("/blocks", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${hostToken}` },
+    body: JSON.stringify({ userId: outsiderReg.json.user.id }),
+  });
+  assert(blockOut.status === 200, `block failed: ${JSON.stringify(blockOut.json)}`);
+
+  const blockedJoin = await req(`/listings/${listingId}/join`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${outsiderToken}` },
+  });
+  assert(
+    blockedJoin.status === 403,
+    `expected 403 join when blocked, got ${blockedJoin.status}`,
+  );
+
+  const guestBlocksHost = await req("/blocks", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${guestToken}` },
+    body: JSON.stringify({ userId: hostId }),
+  });
+  assert(guestBlocksHost.status === 200, "guest block host failed");
+  const listAsGuest = await req("/listings", {
+    headers: { Authorization: `Bearer ${guestToken}` },
+  });
+  assert(listAsGuest.status === 200, "listings after block failed");
+  assert(
+    !(listAsGuest.json.listings as { id: string }[]).some((l) => l.id === listingId),
+    "blocked host listing should be hidden from guest list",
+  );
+
+  const unblock = await req(`/blocks/${hostId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${guestToken}` },
+  });
+  assert(unblock.status === 200, `unblock failed: ${JSON.stringify(unblock.json)}`);
+
+  // Account delete (use outsider so host/guest fixtures stay for summary)
+  const del = await req("/auth/account", {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${outsiderToken}` },
+  });
+  assert(del.status === 200, `account delete failed: ${JSON.stringify(del.json)}`);
+  const meGone = await req("/auth/me", {
+    headers: { Authorization: `Bearer ${outsiderToken}` },
+  });
+  assert(meGone.status === 401, `expected 401 after delete, got ${meGone.status}`);
+
+  // Explicit mock-off path (production-like)
+  if (process.env.SMOKE_EXPECT_MOCK_OFF === "1") {
+    assert(
+      billing.json.mockPurchaseAvailable === false,
+      "expected mockPurchaseAvailable=false when SMOKE_EXPECT_MOCK_OFF=1",
+    );
+    const mockDenied = await req("/billing/mock-purchase", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ product: "points_100" }),
+    });
+    assert(
+      mockDenied.status === 403,
+      `expected 403 mock when off, got ${mockDenied.status}`,
+    );
+  }
+
   console.log("SMOKE OK");
   console.log(
     JSON.stringify(
@@ -317,6 +398,7 @@ async function main() {
         },
         ratings: hostSummary.json.summary,
         reportId: report.json.report?.id ?? null,
+        accountDeleteStatus: del.status,
       },
       null,
       2,
