@@ -64,13 +64,11 @@ class CallGameContextBanner extends StatelessWidget {
     required this.gameTitle,
     this.rankNote = '',
     this.status = 'open',
-    this.roomName,
   });
 
   final String gameTitle;
   final String rankNote;
   final String status;
-  final String? roomName;
 
   @override
   Widget build(BuildContext context) {
@@ -101,14 +99,6 @@ class CallGameContextBanner extends StatelessWidget {
                   Text(
                     'ランク: $rankNote',
                     style: text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                if (roomName != null && roomName!.isNotEmpty)
-                  Text(
-                    'ルーム: $roomName',
-                    style: text.labelSmall?.copyWith(
-                      color: AppColors.cyanDeep,
-                      fontWeight: FontWeight.w700,
-                    ),
                   ),
               ],
             ),

@@ -69,7 +69,6 @@ void main() {
             gameTitle: 'Valorant',
             rankNote: 'Gold',
             status: 'in_game',
-            roomName: 'listing-demo',
           ),
         ),
       ),
@@ -77,7 +76,7 @@ void main() {
     expect(find.text('Valorant'), findsOneWidget);
     expect(find.text('ランク: Gold'), findsOneWidget);
     expect(find.text('ゲーム中'), findsOneWidget);
-    expect(find.textContaining('listing-demo'), findsOneWidget);
+    expect(find.textContaining('listing-demo'), findsNothing);
   });
 
   testWidgets('listing detail shows status chip and host actions', (tester) async {
