@@ -83,6 +83,15 @@ export type ReportRow = {
   created_at: string;
 };
 
+export type LiveStreamRow = {
+  id: string;
+  host_id: string;
+  title: string;
+  status: string;
+  created_at: string;
+  ended_at: string | null;
+};
+
 /** Fixed report reasons (client + server share labels via API). */
 export const REPORT_REASONS = [
   "harassment",

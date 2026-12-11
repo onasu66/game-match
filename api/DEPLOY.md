@@ -37,6 +37,9 @@ npx wrangler d1 execute game-match-db --remote --file=./migrations/002_ratings_r
 # 3c3) ポイント残高・台帳（既存 D1 向け。新規は schema.sql に含まれる）
 npx wrangler d1 execute game-match-db --remote --file=./migrations/003_points.sql
 
+# 3c4) ライブ配信（既存 D1 向け。新規は schema.sql に含まれる）
+npx wrangler d1 execute game-match-db --remote --file=./migrations/004_live_streams.sql
+
 # 3d) Stripe（Web Checkout。値をログに出さない）
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET

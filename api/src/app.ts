@@ -34,10 +34,12 @@ import {
 import {
   createLiveKitAccessToken,
   listingRoomName,
+  liveStreamRoomName,
   type LiveKitConfig,
 } from "./livekit.js";
 import type {
   ListingRow,
+  LiveStreamRow,
   MatchDb,
   MembershipRow,
   PointLedgerRow,
@@ -390,6 +392,27 @@ async function countFreeCallsUsedToday(db: MatchDb, userId: string, now = new Da
   return Number(row?.cnt ?? 0);
 }
 
+async function liveStreamDetail(db: MatchDb, streamId: string) {
+  const stream = await db.first<LiveStreamRow>(
+    "SELECT * FROM live_streams WHERE id = ?",
+    streamId,
+  );
+  if (!stream) return null;
+  const host = await db.first<UserRow>(
+    "SELECT * FROM users WHERE id = ?",
+    stream.host_id,
+  );
+  return {
+    id: stream.id,
+    hostId: stream.host_id,
+    hostDisplayName: host?.display_name ?? "unknown",
+    title: stream.title,
+    status: stream.status,
+    createdAt: stream.created_at,
+    endedAt: stream.ended_at,
+  };
+}
+
 export function createApp(options: CreateAppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -533,6 +556,14 @@ export function createApp(options: CreateAppOptions) {
     await next();
   });
   app.use("/reports/*", async (c, next) => {
+    await authenticate(c);
+    await next();
+  });
+  app.use("/live/streams", async (c, next) => {
+    await authenticate(c);
+    await next();
+  });
+  app.use("/live/streams/*", async (c, next) => {
     await authenticate(c);
     await next();
   });
@@ -1355,6 +1386,186 @@ export function createApp(options: CreateAppOptions) {
     }
 
     return c.json({ received: true });
+  });
+
+  /** List currently live streams (newest first). */
+  app.get("/live/streams", async (c) => {
+    const db = c.get("db");
+    const rows = await db.all<LiveStreamRow>(
+      `SELECT * FROM live_streams WHERE status = 'live' ORDER BY created_at DESC`,
+    );
+    const streams = [];
+    for (const row of rows) {
+      const detail = await liveStreamDetail(db, row.id);
+      if (detail) streams.push(detail);
+    }
+    return c.json({ streams });
+  });
+
+  /** Start a live stream as host. Returns LiveKit host credentials. */
+  app.post("/live/streams", async (c) => {
+    const body = await c.req.json<{ title?: string }>().catch(() => ({} as { title?: string }));
+    const title = (body.title ?? "").trim().slice(0, 80);
+    if (title.length < 1) {
+      throw new HTTPException(400, { message: "タイトルを入力してください" });
+    }
+
+    const db = c.get("db");
+    const hostId = c.get("userId");
+    const host = await db.first<UserRow>("SELECT * FROM users WHERE id = ?", hostId);
+    if (!host || !isAtLeast18(host.birth_date)) {
+      throw new HTTPException(403, {
+        message: "年齢確認済みのユーザーのみ配信できます",
+      });
+    }
+
+    const existing = await db.first<LiveStreamRow>(
+      `SELECT * FROM live_streams WHERE host_id = ? AND status = 'live'`,
+      hostId,
+    );
+    if (existing) {
+      throw new HTTPException(409, {
+        message: "すでに配信中です。先に終了してから新しい配信を開始してください",
+      });
+    }
+
+    const livekit = c.get("livekit");
+    if (!livekit) {
+      throw new HTTPException(503, {
+        message:
+          "LiveKit が未設定です（LIVEKIT_API_KEY / LIVEKIT_API_SECRET が必要）",
+      });
+    }
+
+    const id = uuidv4();
+    const createdAt = new Date().toISOString();
+    await db.run(
+      `INSERT INTO live_streams (id, host_id, title, status, created_at, ended_at)
+       VALUES (?, ?, ?, 'live', ?, NULL)`,
+      id,
+      hostId,
+      title,
+      createdAt,
+    );
+
+    const roomName = liveStreamRoomName(id);
+    const token = await createLiveKitAccessToken({
+      config: livekit,
+      identity: hostId,
+      name: host.display_name,
+      roomName,
+      grants: {
+        canPublish: true,
+        canSubscribe: true,
+        canPublishData: true,
+      },
+    });
+
+    const stream = await liveStreamDetail(db, id);
+    return c.json(
+      {
+        stream,
+        url: livekit.url,
+        token,
+        roomName,
+        identity: hostId,
+        role: "host" as const,
+      },
+      201,
+    );
+  });
+
+  app.get("/live/streams/:id", async (c) => {
+    const detail = await liveStreamDetail(c.get("db"), c.req.param("id"));
+    if (!detail) throw new HTTPException(404, { message: "配信が見つかりません" });
+    return c.json({ stream: detail });
+  });
+
+  /** Viewer credentials (subscribe + data for chat/reactions; no A/V publish). */
+  app.post("/live/streams/:id/viewer-token", async (c) => {
+    const db = c.get("db");
+    const streamId = c.req.param("id");
+    const userId = c.get("userId");
+    const stream = await db.first<LiveStreamRow>(
+      "SELECT * FROM live_streams WHERE id = ?",
+      streamId,
+    );
+    if (!stream || stream.status !== "live") {
+      throw new HTTPException(404, { message: "配信が見つかりません" });
+    }
+
+    const user = await db.first<UserRow>("SELECT * FROM users WHERE id = ?", userId);
+    if (!user || !isAtLeast18(user.birth_date)) {
+      throw new HTTPException(403, {
+        message: "年齢確認済みのユーザーのみ視聴できます",
+      });
+    }
+
+    if (stream.host_id === userId) {
+      throw new HTTPException(400, {
+        message: "配信者は viewer-token ではなく配信開始レスポンスの token を使ってください",
+      });
+    }
+
+    const livekit = c.get("livekit");
+    if (!livekit) {
+      throw new HTTPException(503, {
+        message:
+          "LiveKit が未設定です（LIVEKIT_API_KEY / LIVEKIT_API_SECRET が必要）",
+      });
+    }
+
+    const roomName = liveStreamRoomName(streamId);
+    const token = await createLiveKitAccessToken({
+      config: livekit,
+      identity: userId,
+      name: user.display_name,
+      roomName,
+      grants: {
+        canPublish: false,
+        canSubscribe: true,
+        canPublishData: true,
+      },
+    });
+
+    return c.json({
+      stream: await liveStreamDetail(db, streamId),
+      url: livekit.url,
+      token,
+      roomName,
+      identity: userId,
+      role: "viewer" as const,
+    });
+  });
+
+  /** Host ends their live stream. */
+  app.post("/live/streams/:id/end", async (c) => {
+    const db = c.get("db");
+    const streamId = c.req.param("id");
+    const userId = c.get("userId");
+    const stream = await db.first<LiveStreamRow>(
+      "SELECT * FROM live_streams WHERE id = ?",
+      streamId,
+    );
+    if (!stream) {
+      throw new HTTPException(404, { message: "配信が見つかりません" });
+    }
+    if (stream.host_id !== userId) {
+      throw new HTTPException(403, { message: "配信者のみ終了できます" });
+    }
+    if (stream.status !== "live") {
+      const detail = await liveStreamDetail(db, streamId);
+      return c.json({ stream: detail, alreadyEnded: true });
+    }
+
+    const endedAt = new Date().toISOString();
+    await db.run(
+      `UPDATE live_streams SET status = 'ended', ended_at = ? WHERE id = ?`,
+      endedAt,
+      streamId,
+    );
+    const detail = await liveStreamDetail(db, streamId);
+    return c.json({ stream: detail, alreadyEnded: false });
   });
 
   app.get("/billing/success", (c) => {
