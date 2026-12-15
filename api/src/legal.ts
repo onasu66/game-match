@@ -1,6 +1,6 @@
-/** Public legal / support pages + ops contact (placeholder until confirmed). */
+/** Public legal / support pages + ops contact. */
 
-export const DEFAULT_SUPPORT_EMAIL = "support@example.invalid";
+export const DEFAULT_SUPPORT_EMAIL = "fiesta2drink@gmail.com";
 
 export type LegalEnvLike = {
   SUPPORT_EMAIL?: string;

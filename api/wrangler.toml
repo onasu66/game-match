@@ -30,5 +30,5 @@ database_id = "1dcafdc4-076c-48d6-af29-ddd70c955639"
 
 [vars]
 ALLOW_MOCK_PURCHASE = "0"
-# Placeholder until a real ops inbox is confirmed; swap via wrangler.toml or secret.
-SUPPORT_EMAIL = "support@example.invalid"
+# Ops contact; override via secret if needed.
+SUPPORT_EMAIL = "fiesta2drink@gmail.com"

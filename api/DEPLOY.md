@@ -48,8 +48,8 @@ npx wrangler secret put STRIPE_WEBHOOK_SECRET
 # 本番モック購入: wrangler.toml [vars] ALLOW_MOCK_PURCHASE = "0" をデプロイに含める。
 # 以前 secret で ALLOW_MOCK_PURCHASE を入れている場合は値を 0 に更新するか削除する
 #   npx wrangler secret put ALLOW_MOCK_PURCHASE   # → 0
-# 運営メール（仮値は support@example.invalid）。確定後:
-#   wrangler.toml の SUPPORT_EMAIL を更新して再デプロイ、または
+# 運営メール: wrangler.toml [vars] SUPPORT_EMAIL（現行 fiesta2drink@gmail.com）
+# 変更時は wrangler.toml を更新して再デプロイ、または
 #   npx wrangler secret put SUPPORT_EMAIL
 
 # 4) デプロイ

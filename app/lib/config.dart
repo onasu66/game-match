@@ -15,10 +15,10 @@ String get kTermsUrl => '$kApiBase/terms';
 String get kSupportUrl => '$kApiBase/support';
 
 /// Ops contact — single app-side constant. Keep in sync with Worker
-/// `SUPPORT_EMAIL` / wrangler `[vars]` (placeholder until a real inbox is set).
+/// Ops contact; override with `--dart-define=SUPPORT_EMAIL=...`.
 const String kSupportEmail = String.fromEnvironment(
   'SUPPORT_EMAIL',
-  defaultValue: 'support@example.invalid',
+  defaultValue: 'fiesta2drink@gmail.com',
 );
 
 String get kSupportMailto => 'mailto:$kSupportEmail';
