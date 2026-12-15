@@ -62,8 +62,8 @@ flutter_launcher_icons:
   ios: true
   image_path: assets/branding/app-icon-1024.png
   remove_alpha_ios: true
-  # Outer teal from the brand icon (no transparency on App Store 1024).
-  adaptive_icon_background: "#01435B"
+  # Hot magenta brand field (no transparency on App Store 1024).
+  adaptive_icon_background: "#FF2D8A"
   adaptive_icon_foreground: assets/branding/app-icon-1024.png
   adaptive_icon_foreground_inset: 0
 
@@ -72,7 +72,7 @@ flutter_native_splash:
   ios: true
   background_image: assets/branding/launch-bg.png
   android_12:
-    color: "#176370"
+    color: "#FF2D8A"
     image: assets/branding/app-icon-1024.png
 
 # Pin below isiOSAppOnVision (needs Xcode 26.1+). livekit_client allows >=12.3.0 <14.0.0.
