@@ -49,7 +49,6 @@ class _CallScreenState extends State<CallScreen> {
   final Set<String> _speakingIds = {};
   String _rankNote = '';
   String _status = 'open';
-  String? _roomName;
   String? _hostId;
   bool _statusBusy = false;
   final List<CallChatMessage> _chat = [];
@@ -64,7 +63,6 @@ class _CallScreenState extends State<CallScreen> {
 
   void _applyListingContext(CallCredentials creds) {
     final ctx = creds.listing;
-    _roomName = creds.roomName;
     if (ctx == null) return;
     _rankNote = ctx.rankNote.isNotEmpty ? ctx.rankNote : _rankNote;
     _status = ctx.status;
@@ -393,6 +391,42 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
+  Future<void> _blockCallMember(CallMemberInfo member) async {
+    if (member.isLocal) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${member.name} をブロック'),
+        content: const Text(
+          '相手の募集が一覧から消え、相互の新規参加ができなくなります。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ブロック'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<SessionController>().api.blockUser(member.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${member.name} をブロックしました')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
@@ -434,7 +468,6 @@ class _CallScreenState extends State<CallScreen> {
                   gameTitle: widget.gameTitle,
                   rankNote: _rankNote,
                   status: _status,
-                  roomName: _roomName,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -513,6 +546,8 @@ class _CallScreenState extends State<CallScreen> {
                                                   localName,
                                                   session.user?.id,
                                                 ),
+                                                onBlock: (m) =>
+                                                    _blockCallMember(m),
                                               ),
                                               CallChatPanel(
                                                 messages: _chat,

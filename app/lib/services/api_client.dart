@@ -57,6 +57,8 @@ class ApiClient {
             headers: headers,
             body: body == null ? null : jsonEncode(body),
           );
+        case 'DELETE':
+          res = await _client.delete(uri, headers: headers);
         default:
           throw ApiException('unsupported method $method');
       }
@@ -136,6 +138,25 @@ class ApiClient {
   Future<User> me() async {
     final data = await _json('GET', '/auth/me', auth: true);
     return User.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteAccount() async {
+    await _json('DELETE', '/auth/account', auth: true);
+  }
+
+  Future<List<BlockedUser>> listBlocks() async {
+    final data = await _json('GET', '/blocks', auth: true);
+    return (data['blocks'] as List<dynamic>? ?? [])
+        .map((e) => BlockedUser.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> blockUser(String userId) async {
+    await _json('POST', '/blocks', auth: true, body: {'userId': userId});
+  }
+
+  Future<void> unblockUser(String userId) async {
+    await _json('DELETE', '/blocks/$userId', auth: true);
   }
 
   Future<User> updateProfile({

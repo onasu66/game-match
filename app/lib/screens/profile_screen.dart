@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../models/models.dart';
 import '../platform/store_billing.dart';
 import '../services/api_client.dart';
 import '../services/session.dart';
-import '../app_theme.dart';
 import '../ui/screen_assets.dart';
 import '../ui/visuals.dart';
 
@@ -22,10 +23,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late Set<String> _favorites;
   bool _busy = false;
   bool _billingBusy = false;
+  bool _deleteBusy = false;
   BillingStatus? _billing;
   String? _billingError;
   RatingSummary? _ratingSummary;
   String? _ratingError;
+  List<BlockedUser> _blocks = const [];
+  String? _blocksError;
 
   @override
   void initState() {
@@ -35,6 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _favorites = {...user.favoriteGames};
     _loadBilling();
     _loadRatings();
+    _loadBlocks();
   }
 
   @override
@@ -74,6 +79,100 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) setState(() => _ratingError = e.message);
     } catch (e) {
       if (mounted) setState(() => _ratingError = e.toString());
+    }
+  }
+
+  Future<void> _loadBlocks() async {
+    try {
+      final blocks = await context.read<SessionController>().api.listBlocks();
+      if (mounted) {
+        setState(() {
+          _blocks = blocks;
+          _blocksError = null;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _blocksError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _blocksError = e.toString());
+    }
+  }
+
+  Future<void> _openExternal(String url) async {
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('リンクを開けませんでした')),
+      );
+    }
+  }
+
+  String _formatLedgerTime(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    final local = parsed.toLocal();
+    return DateFormat('yyyy/MM/dd HH:mm').format(local);
+  }
+
+  Future<void> _unblock(BlockedUser user) async {
+    try {
+      await context.read<SessionController>().api.unblockUser(user.userId);
+      await _loadBlocks();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${user.displayName} のブロックを解除しました')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('アカウントを削除しますか？'),
+        content: const Text(
+          '表示名・メールなどの個人情報は匿名化され、ログインできなくなります。'
+          'この操作は取り消せません。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _deleteBusy = true);
+    try {
+      await context.read<SessionController>().deleteAccount();
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('アカウントを削除しました')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _deleteBusy = false);
     }
   }
 
@@ -148,7 +247,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _billing = result.status);
       final label = product.startsWith('points_') ? 'ポイント' : 'プレミアム';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$labelを付与しました（モック）')),
+        SnackBar(content: Text('$labelを付与しました（開発用）')),
       );
     } on ApiException catch (e) {
       if (mounted) setState(() => _billingError = e.message);
@@ -182,6 +281,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     await context.read<SessionController>().refreshUser();
                     await _loadBilling();
                     await _loadRatings();
+                    await _loadBlocks();
                   },
             icon: const Icon(Icons.refresh),
           ),
@@ -381,7 +481,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               onPressed: _billingBusy
                                   ? null
                                   : () => _mockPurchase(pack.id),
-                              child: const Text('モック'),
+                              child: const Text('開発用付与'),
                             ),
                           ],
                         ],
@@ -410,7 +510,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(e.labelJa),
-                      subtitle: Text(e.createdAt),
+                      subtitle: Text(_formatLedgerTime(e.createdAt)),
                       trailing: Text('$sign${e.delta} → ${e.balanceAfter}'),
                     );
                   }),
@@ -449,9 +549,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: _billingBusy
                         ? null
                         : () => _mockPurchase('premium_30d'),
-                    child: const Text('プレミアム モック購入'),
+                    child: const Text('プレミアム（開発用）'),
                   ),
                 ],
+                const SizedBox(height: 32),
+                Text('ブロックしたユーザー', style: text.titleMedium),
+                const SizedBox(height: 8),
+                if (_blocksError != null)
+                  Text(
+                    _blocksError!,
+                    style: TextStyle(color: scheme.error),
+                  )
+                else if (_blocks.isEmpty)
+                  Text('まだいません', style: text.bodySmall)
+                else
+                  ..._blocks.map(
+                    (b) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(b.displayName),
+                      trailing: TextButton(
+                        onPressed: () => _unblock(b),
+                        child: const Text('解除'),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 32),
+                Text('規約・サポート', style: text.titleMedium),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('利用規約'),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _openExternal(kTermsUrl),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('プライバシーポリシー'),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _openExternal(kPrivacyUrl),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('サポート・アカウント削除手順'),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _openExternal(kSupportUrl),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('運営連絡先'),
+                  subtitle: Text(kSupportEmail),
+                  trailing: const Icon(Icons.mail_outline, size: 18),
+                  onTap: () => _openExternal(kSupportMailto),
+                ),
+                const SizedBox(height: 24),
+                Text('アカウント', style: text.titleMedium),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _deleteBusy ? null : _confirmDeleteAccount,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.error,
+                    side: BorderSide(color: scheme.error),
+                  ),
+                  child: Text(_deleteBusy ? '削除中…' : 'アカウント削除'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Web からの削除依頼手順はサポートページにも記載しています。',
+                  style: text.bodySmall,
+                ),
               ],
             ),
           ),

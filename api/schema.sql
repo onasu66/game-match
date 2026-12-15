@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL,
   premium_until TEXT,
   stripe_customer_id TEXT,
-  points_balance INTEGER NOT NULL DEFAULT 0
+  points_balance INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS listings (
@@ -91,3 +92,15 @@ CREATE INDEX IF NOT EXISTS idx_point_ledger_user_created ON point_ledger(user_id
 CREATE INDEX IF NOT EXISTS idx_ratings_to_user ON ratings(to_user_id);
 CREATE INDEX IF NOT EXISTS idx_ratings_listing ON ratings(listing_id);
 CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_user_id);
+
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id TEXT NOT NULL,
+  blocked_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id),
+  FOREIGN KEY (blocker_id) REFERENCES users(id),
+  FOREIGN KEY (blocked_id) REFERENCES users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_blocks_blocker ON blocks(blocker_id);
+CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);

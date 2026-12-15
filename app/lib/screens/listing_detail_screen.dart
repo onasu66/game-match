@@ -186,6 +186,43 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     }
   }
 
+  Future<void> _blockMember(Member member) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${member.displayName} をブロック'),
+        content: const Text(
+          '相手の募集が一覧から消え、相互の新規参加ができなくなります。'
+          '解除はプロフィールのブロック一覧から行えます。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ブロック'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<SessionController>().api.blockUser(member.userId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${member.displayName} をブロックしました')),
+      );
+      _reload();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   Future<void> _reportMember(Listing listing, Member member) async {
     final me = context.read<SessionController>().user;
     if (me == null) return;
@@ -382,7 +419,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
                 child: Text(
-                  'マッチ後は参加者を評価・通報できます',
+                  '参加者メニューから評価・通報・ブロックできます',
                   style: text.bodySmall,
                 ),
               ),
@@ -410,7 +447,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                         if (myScore != null) 'あなたの評価: $myScore',
                       ].join(' · '),
                     ),
-                    trailing: isMe || !already
+                    trailing: isMe
                         ? null
                         : PopupMenuButton<String>(
                             onSelected: (value) {
@@ -418,17 +455,26 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                 _rateMember(l, m);
                               } else if (value == 'report') {
                                 _reportMember(l, m);
+                              } else if (value == 'block') {
+                                _blockMember(m);
                               }
                             },
                             itemBuilder: (_) => [
-                              PopupMenuItem(
-                                value: 'rate',
-                                child:
-                                    Text(myScore == null ? '評価する' : '評価を変更'),
-                              ),
+                              if (already)
+                                PopupMenuItem(
+                                  value: 'rate',
+                                  child: Text(
+                                    myScore == null ? '評価する' : '評価を変更',
+                                  ),
+                                ),
+                              if (already)
+                                const PopupMenuItem(
+                                  value: 'report',
+                                  child: Text('通報する'),
+                                ),
                               const PopupMenuItem(
-                                value: 'report',
-                                child: Text('通報する'),
+                                value: 'block',
+                                child: Text('ブロック'),
                               ),
                             ],
                           ),

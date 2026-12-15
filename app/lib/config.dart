@@ -8,3 +8,17 @@ const String kApiBase = String.fromEnvironment(
   'API_BASE',
   defaultValue: 'https://game-match-api.0v09979.workers.dev',
 );
+
+/// Public legal / support pages served by the Worker (open in external browser).
+String get kPrivacyUrl => '$kApiBase/privacy';
+String get kTermsUrl => '$kApiBase/terms';
+String get kSupportUrl => '$kApiBase/support';
+
+/// Ops contact — single app-side constant. Keep in sync with Worker
+/// Ops contact; override with `--dart-define=SUPPORT_EMAIL=...`.
+const String kSupportEmail = String.fromEnvironment(
+  'SUPPORT_EMAIL',
+  defaultValue: 'fiesta2drink@gmail.com',
+);
+
+String get kSupportMailto => 'mailto:$kSupportEmail';

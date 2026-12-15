@@ -273,6 +273,26 @@ class ReportReason {
   }
 }
 
+class BlockedUser {
+  BlockedUser({
+    required this.userId,
+    required this.displayName,
+    required this.createdAt,
+  });
+
+  final String userId;
+  final String displayName;
+  final String createdAt;
+
+  factory BlockedUser.fromJson(Map<String, dynamic> json) {
+    return BlockedUser(
+      userId: json['userId'] as String,
+      displayName: json['displayName'] as String? ?? 'ユーザー',
+      createdAt: json['createdAt'] as String? ?? '',
+    );
+  }
+}
+
 class Listing {
   Listing({
     required this.id,

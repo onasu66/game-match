@@ -109,7 +109,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('マイクは任意'),
-            subtitle: const Text('入室時はミュート可。通話は LiveKit。'),
+            subtitle: const Text('入室時はミュート可。マイクは任意です。'),
             value: _voiceOptional,
             onChanged: (v) => setState(() => _voiceOptional = v),
           ),

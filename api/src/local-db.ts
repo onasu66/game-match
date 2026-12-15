@@ -21,6 +21,9 @@ function migrateLocalSchema(sqlite: Database.Database) {
       "ALTER TABLE users ADD COLUMN points_balance INTEGER NOT NULL DEFAULT 0",
     );
   }
+  if (!names.has("deleted_at")) {
+    sqlite.exec("ALTER TABLE users ADD COLUMN deleted_at TEXT");
+  }
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS purchases (
       id TEXT PRIMARY KEY,
@@ -46,6 +49,16 @@ function migrateLocalSchema(sqlite: Database.Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_point_ledger_user ON point_ledger(user_id);
     CREATE INDEX IF NOT EXISTS idx_point_ledger_user_created ON point_ledger(user_id, created_at);
+    CREATE TABLE IF NOT EXISTS blocks (
+      blocker_id TEXT NOT NULL,
+      blocked_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id),
+      FOREIGN KEY (blocker_id) REFERENCES users(id),
+      FOREIGN KEY (blocked_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_blocks_blocker ON blocks(blocker_id);
+    CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);
   `);
 }
 
